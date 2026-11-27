@@ -198,6 +198,7 @@ export class MapView {
     const classes = ['node', `depth-${Math.min(depth, 3)}`, dir < 0 ? 'left' : 'right'];
     if (id === this.#selected) classes.push('selected');
     if (el.classList.contains('dragging')) classes.push('dragging');
+    if (el.classList.contains('drop-target')) classes.push('drop-target');
     el.className = classes.join(' ');
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
@@ -323,6 +324,7 @@ export class MapView {
       if (!this.#pointers.has(event.pointerId)) return;
       this.#pointers.delete(event.pointerId);
       if (event.type === 'pointerup' && this.#gesture?.isTap()) this.#tap(this.#gesture.target);
+      if (event.type === 'pointerup') this.#gesture?.drop?.();
       this.#gesture?.end?.();
       this.#gesture = null;
       el.classList.remove('grabbing');
@@ -346,6 +348,7 @@ export class MapView {
     const idea = this.#garden.get(el.dataset.id);
     const start = { x: event.clientX, y: event.clientY, ox: idea.offsetX, oy: idea.offsetY };
     let moved = false;
+    let target;
     return {
       target: event.target,
       isTap: () => !moved,
@@ -360,9 +363,39 @@ export class MapView {
           offsetX: Math.round(start.ox + dx / this.#view.k),
           offsetY: Math.round(start.oy + dy / this.#view.k)
         });
+        target = this.#dropTarget(pointer, idea.id);
+        this.#markDropTarget(target);
       },
-      end: () => el.classList.remove('dragging')
+      drop: () => {
+        if (target === undefined) return;
+        this.#garden.edit(idea.id, { offsetX: start.ox, offsetY: start.oy });
+        if (this.#garden.move(idea.id, target)) this.#events.onMoved?.(idea.id, target);
+      },
+      end: () => {
+        el.classList.remove('dragging');
+        this.#markDropTarget(undefined);
+      }
     };
+  }
+
+  // Para onde a ideia arrastada iria se fosse solta agora: o id de outra ideia,
+  // o centro (null no jardim, a ideia em foco na página dela) ou undefined.
+  #dropTarget(pointer, draggedId) {
+    const blocked = new Set(this.#garden.descendantIds(draggedId));
+    for (const el of document.elementsFromPoint(pointer.x, pointer.y)) {
+      if (el.closest?.('.card, .topbar, .zoom')) return undefined;
+      if (el.closest?.('.core')) return this.#garden.canMove(draggedId, this.#focus) ? this.#focus : undefined;
+      const label = el.closest?.('.node .label');
+      const id = label?.parentElement.dataset.id;
+      if (!id || blocked.has(id)) continue;
+      return this.#garden.canMove(draggedId, id) ? id : undefined;
+    }
+    return undefined;
+  }
+
+  #markDropTarget(target) {
+    this.#nodes.forEach((el, id) => el.classList.toggle('drop-target', id === target));
+    this.#core.classList.toggle('drop-target', target !== undefined && target === this.#focus);
   }
 
   #startPan(event) {

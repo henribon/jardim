@@ -141,6 +141,31 @@ export class Garden {
     return previous;
   }
 
+  canMove(id, parentId) {
+    const idea = this.get(id);
+    if (!idea || idea.parentId === parentId) return false;
+    if (parentId === null) return true;
+    return Boolean(this.get(parentId)) && !this.descendantIds(id).includes(parentId);
+  }
+
+  // Muda a ideia (com suas sub-ideias) de pai. Se a cor dela era herdada do pai
+  // antigo, ela e os descendentes com essa mesma cor passam a herdar do novo.
+  move(id, parentId) {
+    if (!this.canMove(id, parentId)) return false;
+    const idea = this.get(id);
+    const oldColor = this.get(idea.parentId)?.color ?? null;
+    const newColor = this.get(parentId)?.color ?? null;
+    const recolor = oldColor && newColor && idea.color === oldColor && oldColor !== newColor;
+    const changes = [{ id, patch: { parentId, position: Date.now(), offsetX: 0, offsetY: 0, ...(recolor && { color: newColor }) } }];
+    if (recolor) {
+      this.descendantIds(id).slice(1)
+        .filter(childId => this.get(childId).color === oldColor)
+        .forEach(childId => changes.push({ id: childId, patch: { color: newColor } }));
+    }
+    this.editMany(changes);
+    return true;
+  }
+
   async remove(id) {
     const ids = this.descendantIds(id);
     const blocks = ids.flatMap(ideaId => this.get(ideaId)?.blocks ?? []);

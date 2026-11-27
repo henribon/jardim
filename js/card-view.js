@@ -21,6 +21,8 @@ export class CardView {
   #linker;
   #reset;
   #zoomIn;
+  #place;
+  #mover;
 
   constructor(el, garden, events) {
     this.#el = el;
@@ -89,6 +91,8 @@ export class CardView {
     this.#look = h('div', { class: 'look' });
     this.#connections = h('div', { class: 'children' });
     this.#linker = h('div', { class: 'linker' });
+    this.#place = h('div', { class: 'children' });
+    this.#mover = h('div', { class: 'linker' });
     this.#reset = h('button', { class: 'quiet', textContent: 'posição original', onclick: () => this.#garden.edit(this.#id, { offsetX: 0, offsetY: 0 }) });
     this.#zoomIn = h('button', { class: 'quiet', textContent: 'ver só esta ↗', title: 'abrir esta ideia numa página só dela (ou dois cliques no mapa)', onclick: () => this.#events.onFocus(this.#id) });
     this.#files = h('input', {
@@ -121,7 +125,11 @@ export class CardView {
         h('div', { class: 'section' },
           h('h3', { textContent: 'conexões' }),
           this.#connections,
-          this.#linker)),
+          this.#linker),
+        h('div', { class: 'section' },
+          h('h3', { textContent: 'fica dentro de' }),
+          this.#place,
+          this.#mover)),
       h('div', { class: 'card-foot' },
         this.#zoomIn,
         this.#reset,
@@ -267,6 +275,46 @@ export class CardView {
     this.#children.replaceChildren(...children,
       h('button', { class: 'new', textContent: '+ sub-ideia', onclick: () => this.#events.onAddChild(this.#id) }));
     this.#renderConnections();
+    this.#renderPlace();
+  }
+
+  #renderPlace() {
+    const parent = this.#garden.get(this.#idea().parentId);
+    const current = parent
+      ? h('button', { textContent: parent.title.trim() || UNTITLED, title: this.#pathOf(parent), onclick: () => this.#events.onNavigate(parent.id) })
+      : h('span', { class: 'place-root', textContent: 'jardim (direto no centro)' });
+    this.#place.replaceChildren(current,
+      h('button', { class: 'new', textContent: 'mover para…', onclick: () => this.#toggleMover() }));
+  }
+
+  #toggleMover() {
+    if (this.#mover.childElementCount) {
+      this.#mover.replaceChildren();
+      return;
+    }
+    const id = this.#id;
+    const list = h('div', { class: 'link-list' });
+    const candidates = this.#garden.descendantIds(null).slice(1)
+      .map(otherId => this.#garden.get(otherId))
+      .filter(other => other && this.#garden.canMove(id, other.id));
+    const move = parentId => {
+      this.#mover.replaceChildren();
+      if (this.#garden.move(id, parentId)) this.#events.onMoved?.(id, parentId);
+    };
+    const fill = query => {
+      const term = query.trim().toLowerCase();
+      const matches = candidates.filter(other => !term || (other.title || UNTITLED).toLowerCase().includes(term));
+      const root = this.#garden.canMove(id, null) && (!term || 'jardim'.includes(term))
+        ? [h('button', { onclick: () => move(null) }, h('span', { textContent: 'jardim' }), h('small', { textContent: 'vira uma ideia principal' }))]
+        : [];
+      list.replaceChildren(...root, ...matches.map(other => h('button', { onclick: () => move(other.id) },
+        h('span', { textContent: other.title.trim() || UNTITLED }), h('small', { textContent: this.#pathOf(other, false) }))));
+      if (!list.childElementCount) list.append(h('p', { class: 'muted-note', textContent: 'nenhuma ideia encontrada' }));
+    };
+    const search = h('input', { type: 'search', placeholder: 'mover para dentro de…', oninput: event => fill(event.target.value) });
+    fill('');
+    this.#mover.replaceChildren(h('div', { class: 'picker' }, h('div', { class: 'picker-head' }, search), list));
+    requestAnimationFrame(() => search.focus());
   }
 
   #renderConnections() {

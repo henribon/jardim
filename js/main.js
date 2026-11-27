@@ -99,6 +99,7 @@ async function start() {
         : h('button', { textContent: name(idea), onclick: () => goTo(idea.id) })
     ]));
     $('home').disabled = !focus;
+    $('back').hidden = !focus;
     $('addRoot').textContent = focus ? '+ sub-ideia' : '+ ideia';
     $('organize').setAttribute('aria-label', focus ? 'Organizar esta ideia' : 'Organizar o jardim');
     $('empty').textContent = focus ? 'ainda sem sub-ideias. use + sub-ideia para criar' : 'clique no centro ou em + ideia para plantar a primeira';
@@ -126,6 +127,13 @@ async function start() {
     $('organize').classList.add('undo');
   };
 
+  const announceMove = (id, parentId) => {
+    clearUndo();
+    const parent = garden.get(parentId);
+    toast(parent ? `movida para dentro de "${parent.title.trim() || UNTITLED}"` : 'virou uma ideia principal');
+    if (map.focus && !garden.descendantIds(map.focus).includes(id)) card.close();
+  };
+
   const addIdea = async parentId => {
     const idea = await garden.add(parentId);
     if (!idea) return;
@@ -138,6 +146,7 @@ async function start() {
     onSelect: openIdea,
     onAdd: addIdea,
     onBackground: () => card.close(),
+    onMoved: announceMove,
     onFocus: goTo,
     coveredFrom: () => ($('card').classList.contains('open') ? $('card').offsetLeft : null)
   });
@@ -147,6 +156,7 @@ async function start() {
     onAddChild: addIdea,
     onFocus: goTo,
     focused: () => map.focus,
+    onMoved: announceMove,
     onClose: () => map.select(null),
     onError: toast
   });
@@ -155,6 +165,7 @@ async function start() {
 
   $('addRoot').addEventListener('click', () => addIdea(map.focus));
   $('home').addEventListener('click', () => goTo(null));
+  $('back').addEventListener('click', () => goTo(null));
   $('organize').addEventListener('click', organize);
   addEventListener('popstate', route);
   addEventListener('hashchange', route);
