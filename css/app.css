@@ -187,3 +187,5 @@ button{cursor:pointer}
   .topbar:has(.back:not([hidden])) .where .brand,
   .topbar:has(.back:not([hidden])) .trail>i:first-child{display:none}
 }
+.drop-hint{position:fixed;left:0;top:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;background:var(--card);color:var(--fg);font-size:12px;pointer-events:none;opacity:0;transition:opacity .2s var(--ease);z-index:4}
+.drop-hint.show{opacity:1}

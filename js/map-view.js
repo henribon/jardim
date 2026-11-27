@@ -6,6 +6,7 @@ import { iconSvg } from './icons.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CORE_GAP = 52;
 const DOUBLE_TAP_MS = 350;
+const DROP_REACH = 16;
 const DRAG_THRESHOLD = 4;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
@@ -36,6 +37,7 @@ export class MapView {
   #focus = null;
   #layout = [];
   #lastTap = { id: undefined, at: 0 };
+  #hint;
 
   constructor(el, garden, events) {
     this.#el = el;
@@ -46,7 +48,8 @@ export class MapView {
     svg.append(this.#links);
     this.#core = h('div', { class: 'core' }, h('span', { class: 'glyph' }), h('span', { class: 'text', textContent: 'jardim' }));
     this.#world = h('div', { class: 'world' }, svg, this.#core);
-    el.append(this.#world);
+    this.#hint = h('div', { class: 'drop-hint' });
+    el.append(this.#world, this.#hint);
     this.#bindGestures();
     garden.subscribe(() => this.render());
     addEventListener('resize', () => this.#onResize());
@@ -364,7 +367,7 @@ export class MapView {
           offsetY: Math.round(start.oy + dy / this.#view.k)
         });
         target = this.#dropTarget(pointer, idea.id);
-        this.#markDropTarget(target);
+        this.#markDropTarget(target, pointer);
       },
       drop: () => {
         if (target === undefined) return;
@@ -381,21 +384,36 @@ export class MapView {
   // Para onde a ideia arrastada iria se fosse solta agora: o id de outra ideia,
   // o centro (null no jardim, a ideia em foco na página dela) ou undefined.
   #dropTarget(pointer, draggedId) {
+    if (document.elementFromPoint(pointer.x, pointer.y)?.closest('.card, .topbar, .zoom')) return undefined;
     const blocked = new Set(this.#garden.descendantIds(draggedId));
-    for (const el of document.elementsFromPoint(pointer.x, pointer.y)) {
-      if (el.closest?.('.card, .topbar, .zoom')) return undefined;
-      if (el.closest?.('.core')) return this.#garden.canMove(draggedId, this.#focus) ? this.#focus : undefined;
-      const label = el.closest?.('.node .label');
-      const id = label?.parentElement.dataset.id;
-      if (!id || blocked.has(id)) continue;
-      return this.#garden.canMove(draggedId, id) ? id : undefined;
+    const candidates = [{ id: this.#focus, rect: this.#core.getBoundingClientRect() }];
+    this.#nodes.forEach((el, id) => {
+      if (!blocked.has(id)) candidates.push({ id, rect: el.firstChild.getBoundingClientRect() });
+    });
+    let best = null;
+    let bestDistance = DROP_REACH;
+    for (const { id, rect } of candidates) {
+      const dx = Math.max(rect.left - pointer.x, 0, pointer.x - rect.right);
+      const dy = Math.max(rect.top - pointer.y, 0, pointer.y - rect.bottom);
+      const distance = Math.hypot(dx, dy);
+      if (distance <= bestDistance) {
+        best = { id };
+        bestDistance = distance;
+      }
     }
-    return undefined;
+    return best && this.#garden.canMove(draggedId, best.id) ? best.id : undefined;
   }
 
-  #markDropTarget(target) {
+  #markDropTarget(target, pointer) {
     this.#nodes.forEach((el, id) => el.classList.toggle('drop-target', id === target));
     this.#core.classList.toggle('drop-target', target !== undefined && target === this.#focus);
+    const show = target !== undefined && pointer;
+    this.#hint.classList.toggle('show', Boolean(show));
+    if (!show) return;
+    const parent = this.#garden.get(target);
+    this.#hint.textContent = parent ? `soltar dentro de "${parent.title.trim() || UNTITLED}"` : 'soltar para virar ideia principal';
+    this.#hint.style.left = `${pointer.x + 16}px`;
+    this.#hint.style.top = `${pointer.y + 18}px`;
   }
 
   #startPan(event) {

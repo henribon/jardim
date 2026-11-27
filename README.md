@@ -20,7 +20,7 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
 - **Navegação:** arrastar move o mapa; roda do mouse ou pinça dão zoom; ⤢ enquadra tudo.
 - **Organizar** (botão ao lado do zoom): tira os deslocamentos manuais e reacomoda o mapa sem nada sobreposto, cada sub-ideia junto do seu pai. A ordem entre irmãos segue a altura em que estavam. Por alguns segundos o botão vira **desfazer**.
 - **Página de uma ideia:** dois cliques numa ideia (ou **ver só esta ↗** no card) abrem uma página só com ela e suas sub-ideias, com endereço próprio (`#/ideia/<id>`). A trilha no topo volta para os níveis acima; dois cliques no centro sobem um nível.
-- **Mover uma ideia:** arraste uma ideia e solte em cima de outra; ela (com suas sub-ideias) vira sub-ideia dessa outra. Soltar no centro faz ela voltar a ser uma ideia principal. No card, a seção **fica dentro de → mover para…** faz o mesmo por busca. Se a cor da ideia vinha do pai antigo, ela passa a herdar a do novo.
+- **Mover uma ideia:** com o mouse (ou o dedo), arraste uma ideia e solte em cima ou bem perto de outra (um aviso perto do cursor mostra onde ela vai entrar); ela (com suas sub-ideias) vira sub-ideia dessa outra. Soltar no centro faz ela voltar a ser uma ideia principal. No card, a seção **fica dentro de → mover para…** faz o mesmo por busca. Se a cor da ideia vinha do pai antigo, ela passa a herdar a do novo.
 - **Sub-cores:** uma sub-ideia com a mesma cor do pai aparece num tom mais fraco, e o tom vai enfraquecendo a cada geração. Escolher outra cor recomeça com a cor cheia.
 
 Sem o Supabase configurado, o app roda em **modo local**: os dados ficam só no navegador, e o selo "local" aparece no topo.
