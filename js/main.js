@@ -3,10 +3,14 @@ import { Garden } from './garden.js';
 import { MapView } from './map-view.js';
 import { CardView } from './card-view.js';
 import { LocalStore } from './stores/local-store.js';
+import { h } from './dom.js';
 
 const $ = id => document.getElementById(id);
 const ZOOM_STEP = 1.2;
 const TOAST_DURATION = 2600;
+const UNDO_WINDOW = 6000;
+const UNTITLED = 'sem título';
+const FOCUS_ROUTE = /^#\/ideia\/([\w-]+)$/;
 
 const toast = (() => {
   let timer = 0;
@@ -63,6 +67,65 @@ async function start() {
     map.select(id);
   };
 
+  const focusFromUrl = () => location.hash.match(FOCUS_ROUTE)?.[1] ?? null;
+
+  const goTo = id => {
+    if (id === map.focus) return;
+    history.pushState(null, '', id ? `#/ideia/${id}` : location.pathname + location.search);
+    route();
+  };
+
+  const route = () => {
+    let id = focusFromUrl();
+    if (id && !garden.get(id)) {
+      history.replaceState(null, '', location.pathname + location.search);
+      id = null;
+    }
+    if (id === map.focus) return;
+    clearUndo();
+    card.close();
+    map.setFocus(id);
+    updateChrome();
+  };
+
+  const updateChrome = () => {
+    const focus = map.focus ? garden.get(map.focus) : null;
+    const name = idea => idea.title.trim() || UNTITLED;
+    const path = focus ? [...garden.ancestors(focus.id), focus] : [];
+    $('trail').replaceChildren(...path.flatMap((idea, i) => [
+      h('i', { textContent: '/' }),
+      i === path.length - 1
+        ? h('b', { textContent: name(idea) })
+        : h('button', { textContent: name(idea), onclick: () => goTo(idea.id) })
+    ]));
+    $('home').disabled = !focus;
+    $('addRoot').textContent = focus ? '+ sub-ideia' : '+ ideia';
+    $('organize').setAttribute('aria-label', focus ? 'Organizar esta ideia' : 'Organizar o jardim');
+    $('empty').textContent = focus ? 'ainda sem sub-ideias. use + sub-ideia para criar' : 'clique no centro ou em + ideia para plantar a primeira';
+    $('empty').hidden = focus ? garden.childrenOf(focus.id).length > 0 : garden.size > 0;
+    document.title = focus ? `${name(focus)} · jardim` : 'jardim';
+  };
+
+  let undo = null;
+  const clearUndo = () => {
+    clearTimeout(undo?.timer);
+    undo = null;
+    $('organize').classList.remove('undo');
+  };
+  const organize = () => {
+    if (undo) {
+      garden.editMany(undo.previous);
+      clearUndo();
+      map.refit();
+      return;
+    }
+    const previous = map.organize();
+    if (!previous.length) return toast('já está organizado');
+    toast(map.focus ? 'ideia organizada' : 'jardim organizado');
+    undo = { previous, timer: setTimeout(clearUndo, UNDO_WINDOW) };
+    $('organize').classList.add('undo');
+  };
+
   const addIdea = async parentId => {
     const idea = await garden.add(parentId);
     if (!idea) return;
@@ -75,19 +138,26 @@ async function start() {
     onSelect: openIdea,
     onAdd: addIdea,
     onBackground: () => card.close(),
+    onFocus: goTo,
     coveredFrom: () => ($('card').classList.contains('open') ? $('card').offsetLeft : null)
   });
 
   const card = new CardView($('card'), garden, {
     onNavigate: openIdea,
     onAddChild: addIdea,
+    onFocus: goTo,
+    focused: () => map.focus,
     onClose: () => map.select(null),
     onError: toast
   });
 
-  garden.subscribe(() => { $('empty').hidden = garden.size > 0; });
+  garden.subscribe(updateChrome);
 
-  $('addRoot').addEventListener('click', () => addIdea(null));
+  $('addRoot').addEventListener('click', () => addIdea(map.focus));
+  $('home').addEventListener('click', () => goTo(null));
+  $('organize').addEventListener('click', organize);
+  addEventListener('popstate', route);
+  addEventListener('hashchange', route);
   $('zoomIn').addEventListener('click', () => map.zoom(ZOOM_STEP));
   $('zoomOut').addEventListener('click', () => map.zoom(1 / ZOOM_STEP));
   $('zoomFit').addEventListener('click', () => map.fit());
@@ -110,6 +180,7 @@ async function start() {
   });
 
   await garden.load();
+  route();
   map.render();
 }
 

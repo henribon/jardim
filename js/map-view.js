@@ -1,10 +1,11 @@
 import { h } from './dom.js';
-import { layoutMindMap } from './map-layout.js';
-import { colorHex, readableTextOn } from './palette.js';
+import { layoutMindMap, organizePatches, toneLevel, FIRST_COLUMN } from './map-layout.js';
+import { colorHex, readableTextOn, toneHex } from './palette.js';
 import { iconSvg } from './icons.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const CORE_RADIUS = 38;
+const CORE_GAP = 52;
+const DOUBLE_TAP_MS = 350;
 const DRAG_THRESHOLD = 4;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
@@ -32,6 +33,9 @@ export class MapView {
   #pointers = new Map();
   #gesture = null;
   #compact = false;
+  #focus = null;
+  #layout = [];
+  #lastTap = { id: undefined, at: 0 };
 
   constructor(el, garden, events) {
     this.#el = el;
@@ -40,7 +44,7 @@ export class MapView {
     this.#links = document.createElementNS(SVG_NS, 'g');
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.append(this.#links);
-    this.#core = h('div', { class: 'core', textContent: 'jardim' });
+    this.#core = h('div', { class: 'core' }, h('span', { class: 'glyph' }), h('span', { class: 'text', textContent: 'jardim' }));
     this.#world = h('div', { class: 'world' }, svg, this.#core);
     el.append(this.#world);
     this.#bindGestures();
@@ -58,6 +62,36 @@ export class MapView {
   select(id) {
     this.#selected = id;
     this.#nodes.forEach((el, nodeId) => el.classList.toggle('selected', nodeId === id));
+    this.#core.classList.toggle('selected', Boolean(id) && id === this.#focus);
+  }
+
+  get focus() {
+    return this.#focus;
+  }
+
+  setFocus(id) {
+    if (id === this.#focus) return;
+    this.#focus = id;
+    this.#selected = null;
+    this.#fitted = false;
+    this.#nodes.forEach(el => el.remove());
+    this.#nodes.clear();
+    this.render();
+  }
+
+  organize() {
+    const changes = organizePatches(this.#garden, this.#layout);
+    this.#fitted = false;
+    if (!changes.length) {
+      this.render();
+      return [];
+    }
+    return this.#garden.editMany(changes);
+  }
+
+  refit() {
+    this.#fitted = false;
+    this.render();
   }
 
   reveal(id) {
@@ -82,7 +116,8 @@ export class MapView {
     const k = clamp(Math.min(1, (frame.width - FIT_PADDING * 2) / (right - left), (frame.height - FIT_PADDING * 2) / (bottom - top)));
     const offsetY = (top + bottom) / 2 - (frame.top + frame.height / 2);
     if (k < MIN_FIT_ZOOM) {
-      this.#view = { x: COMPACT_CORE_INSET - frame.width / 2, y: -offsetY * MIN_FIT_ZOOM, k: MIN_FIT_ZOOM };
+      const inset = Math.max(COMPACT_CORE_INSET, (this.#coreHalf() + 12) * MIN_FIT_ZOOM);
+      this.#view = { x: inset - frame.width / 2, y: -offsetY * MIN_FIT_ZOOM, k: MIN_FIT_ZOOM };
     } else {
       const offsetX = (left + right) / 2 - (frame.left + frame.width / 2);
       this.#view = { x: -offsetX * k, y: -offsetY * k, k };
@@ -103,7 +138,11 @@ export class MapView {
   }
 
   #draw() {
-    const { nodes, links } = layoutMindMap(this.#garden, { singleSide: this.#compact });
+    if (this.#focus && !this.#garden.get(this.#focus)) return this.#events.onFocus?.(null);
+    this.#updateCore();
+    const firstColumn = Math.max(FIRST_COLUMN, this.#coreHalf() + CORE_GAP);
+    const { nodes, links } = layoutMindMap(this.#garden, { singleSide: this.#compact, rootId: this.#focus, firstColumn });
+    this.#layout = nodes;
     const visible = new Set();
     for (const node of nodes) {
       visible.add(node.id);
@@ -124,6 +163,27 @@ export class MapView {
     if (this.#pendingReveal) this.#revealNow(this.#pendingReveal);
   }
 
+  #updateCore() {
+    const idea = this.#focus ? this.#garden.get(this.#focus) : null;
+    const [glyph, text] = this.#core.children;
+    this.#core.classList.toggle('focus', Boolean(idea));
+    text.textContent = idea ? idea.title.trim() || UNTITLED : 'jardim';
+    const icon = idea?.icon ?? '';
+    if (glyph.dataset.icon !== icon) {
+      glyph.dataset.icon = icon;
+      glyph.innerHTML = icon ? iconSvg(icon, 16) : '';
+    }
+    glyph.hidden = !icon;
+    const fill = idea ? toneHex(colorHex(idea.color), toneLevel(this.#garden, idea.id)) : null;
+    this.#core.style.setProperty('--fill', fill ?? '');
+    this.#core.style.setProperty('--ink', fill ? readableTextOn(fill) : '');
+    this.#core.classList.toggle('filled', Boolean(fill));
+  }
+
+  #coreHalf() {
+    return this.#core.offsetWidth / 2;
+  }
+
   #createNode(id) {
     const el = h('div', { class: 'node' },
       h('span', { class: 'label' }, h('span', { class: 'glyph' }), h('span', { class: 'text' })),
@@ -134,7 +194,7 @@ export class MapView {
     return el;
   }
 
-  #updateNode(el, { id, title, color, icon, tint, depth, dir, x, y }) {
+  #updateNode(el, { id, title, color, icon, tint, tone, depth, dir, x, y }) {
     const classes = ['node', `depth-${Math.min(depth, 3)}`, dir < 0 ? 'left' : 'right'];
     if (id === this.#selected) classes.push('selected');
     if (el.classList.contains('dragging')) classes.push('dragging');
@@ -146,7 +206,7 @@ export class MapView {
     const [glyph, text] = label.children;
     text.textContent = title.trim() || UNTITLED;
     label.classList.toggle('untitled', !title.trim());
-    this.#paint(label, colorHex(color), colorHex(tint));
+    this.#paint(label, toneHex(colorHex(color), tone), colorHex(tint), tone > 0);
     if (glyph.dataset.icon !== (icon ?? '')) {
       glyph.dataset.icon = icon ?? '';
       glyph.innerHTML = icon ? iconSvg(icon, 15) : '';
@@ -154,8 +214,9 @@ export class MapView {
     glyph.hidden = !icon;
   }
 
-  #paint(label, fill, tint) {
+  #paint(label, fill, tint, sub) {
     label.classList.toggle('filled', Boolean(fill));
+    label.classList.toggle('sub', Boolean(fill) && sub);
     label.style.setProperty('--fill', fill ?? 'transparent');
     label.style.setProperty('--ink', fill ? readableTextOn(fill) : 'inherit');
     label.style.setProperty('--tint', tint ?? 'var(--line2)');
@@ -164,7 +225,7 @@ export class MapView {
   #drawLinks(nodes, links) {
     const byId = new Map(nodes.map(node => [node.id, node]));
     const outlet = (id, dir) => {
-      if (!id) return { x: dir * CORE_RADIUS, y: 0 };
+      if (id === this.#focus) return { x: dir * this.#coreHalf(), y: 0 };
       const node = byId.get(id);
       return { x: node.x + dir * this.#nodes.get(id).firstChild.offsetWidth, y: node.y };
     };
@@ -348,9 +409,24 @@ export class MapView {
   #tap(target) {
     const node = target?.closest?.('.node');
     if (target?.closest?.('.add') && node) return this.#events.onAdd(node.dataset.id);
-    if (node) return this.#events.onSelect(node.dataset.id);
-    if (target?.closest?.('.core')) return this.#events.onAdd(null);
+    if (node) {
+      if (this.#isDoubleTap(node.dataset.id)) return this.#events.onFocus(node.dataset.id);
+      return this.#events.onSelect(node.dataset.id);
+    }
+    if (target?.closest?.('.core')) {
+      if (!this.#focus) return this.#events.onAdd(null);
+      if (this.#isDoubleTap(this.#focus)) return this.#events.onFocus(this.#garden.get(this.#focus)?.parentId ?? null);
+      return this.#events.onSelect(this.#focus);
+    }
+    this.#lastTap = { id: undefined, at: 0 };
     this.#events.onBackground();
+  }
+
+  #isDoubleTap(id) {
+    const now = performance.now();
+    const double = this.#lastTap.id === id && now - this.#lastTap.at < DOUBLE_TAP_MS;
+    this.#lastTap = double ? { id: undefined, at: 0 } : { id, at: now };
+    return double;
   }
 }
 

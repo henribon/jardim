@@ -26,3 +26,14 @@ export function readableTextOn(hex) {
   const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
   return luminance > LUMINANCE_THRESHOLD ? DARK_TEXT : LIGHT_TEXT;
 }
+
+const TONE_BASE = '#151515';
+const TONE_STRENGTH = [1, 0.6, 0.42, 0.3];
+
+export function toneHex(hex, level = 0) {
+  if (!hex || level <= 0) return hex;
+  const strength = TONE_STRENGTH[Math.min(level, TONE_STRENGTH.length - 1)];
+  const channel = (value, i) => parseInt(value.slice(i, i + 2), 16);
+  const mixed = [1, 3, 5].map(i => Math.round(channel(hex, i) * strength + channel(TONE_BASE, i) * (1 - strength)));
+  return `#${mixed.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+}

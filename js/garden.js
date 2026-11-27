@@ -125,6 +125,22 @@ export class Garden {
     this.#scheduleSave(id);
   }
 
+  editMany(changes) {
+    const previous = [];
+    for (const { id, patch } of changes) {
+      const idea = this.get(id);
+      if (!idea) continue;
+      previous.push({ id, patch: Object.fromEntries(Object.keys(patch).map(field => [field, idea[field]])) });
+      Object.assign(idea, patch);
+      const fields = this.#dirty.get(id) ?? new Set();
+      Object.keys(patch).forEach(field => fields.add(field));
+      this.#dirty.set(id, fields);
+      this.#scheduleSave(id);
+    }
+    this.#changed();
+    return previous;
+  }
+
   async remove(id) {
     const ids = this.descendantIds(id);
     const blocks = ids.flatMap(ideaId => this.get(ideaId)?.blocks ?? []);

@@ -20,6 +20,7 @@ export class CardView {
   #connections;
   #linker;
   #reset;
+  #zoomIn;
 
   constructor(el, garden, events) {
     this.#el = el;
@@ -89,6 +90,7 @@ export class CardView {
     this.#connections = h('div', { class: 'children' });
     this.#linker = h('div', { class: 'linker' });
     this.#reset = h('button', { class: 'quiet', textContent: 'posição original', onclick: () => this.#garden.edit(this.#id, { offsetX: 0, offsetY: 0 }) });
+    this.#zoomIn = h('button', { class: 'quiet', textContent: 'ver só esta ↗', title: 'abrir esta ideia numa página só dela (ou dois cliques no mapa)', onclick: () => this.#events.onFocus(this.#id) });
     this.#files = h('input', {
       type: 'file',
       accept: 'image/*',
@@ -121,6 +123,7 @@ export class CardView {
           this.#connections,
           this.#linker)),
       h('div', { class: 'card-foot' },
+        this.#zoomIn,
         this.#reset,
         h('button', { class: 'danger', textContent: 'excluir ideia', onclick: () => this.#delete() })));
 
@@ -253,6 +256,7 @@ export class CardView {
       return;
     }
     this.#reset.hidden = !idea.offsetX && !idea.offsetY;
+    this.#zoomIn.hidden = this.#events.focused?.() === this.#id;
     const crumbs = this.#garden.ancestors(this.#id).flatMap(ancestor => [
       h('button', { textContent: ancestor.title.trim() || UNTITLED, onclick: () => this.#events.onNavigate(ancestor.id) }),
       h('i', { textContent: '/' })
