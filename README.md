@@ -23,6 +23,7 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
 - **Mover uma ideia:** com o mouse (ou o dedo), arraste uma ideia e solte em cima ou bem perto de outra (um aviso perto do cursor mostra onde ela vai entrar); ela (com suas sub-ideias) vira sub-ideia dessa outra. Soltar no centro faz ela voltar a ser uma ideia principal. No card, a seção **fica dentro de → mover para…** faz o mesmo por busca. Se a cor da ideia vinha do pai antigo, ela passa a herdar a do novo.
 - **Modo lista** (botão ao lado de + ideia): o jardim como pastas. Uma ideia com sub-ideias é uma pasta: tocar entra nela, e o **⋯** abre o card. Uma ideia sem sub-ideias abre o card direto. No topo da pasta fica a própria ideia (tocar abre o card dela), e a trilha do topo volta para os níveis acima. A busca acha qualquer ideia, em qualquer nível, pelo título ou pelo texto. O app lembra o último modo usado; no celular, o primeiro acesso já abre em lista.
 - **Recolher ramos:** o botão ao lado de uma ideia com sub-ideias recolhe o ramo (fica **+N**, quantas ideias estão escondidas) ou volta a mostrar. No celular, o mapa abre mostrando só dois níveis; o resto fica recolhido até você abrir. O que você abre ou recolhe fica lembrado no aparelho.
+- **Completas:** no card, **✓ completo** tira a ideia (com as sub-ideias dela) do mapa e da lista, mas ela não é apagada. O histórico aparece no card da ideia de cima, na seção **completas** (com a data), e no fim de cada pasta do modo lista. Ali dá para abrir uma ideia completa e **reabrir**.
 - **Sub-cores:** uma sub-ideia com a mesma cor do pai aparece num tom mais fraco, e o tom vai enfraquecendo a cada geração. Escolher outra cor recomeça com a cor cheia.
 
 Sem o Supabase configurado, o app roda em **modo local**: os dados ficam só no navegador, e o selo "local" aparece no topo.
@@ -30,7 +31,7 @@ Sem o Supabase configurado, o app roda em **modo local**: os dados ficam só no 
 ## Configurar o login (uma vez)
 
 1. Crie um projeto em supabase.com.
-2. Em **SQL Editor**, rode o conteúdo de `supabase/schema.sql`. Ele cria a tabela `ideas`, o bucket de imagens `ideas` e as regras de acesso, para que só o dono veja os próprios dados.
+2. Em **SQL Editor**, rode o conteúdo de `supabase/schema.sql`. Se o projeto já existia, rode só os arquivos numerados (`002-…`, `003-…`, `004-…`) que ainda não rodou. Ele cria a tabela `ideas`, o bucket de imagens `ideas` e as regras de acesso, para que só o dono veja os próprios dados.
 3. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**. Assim ninguém mais consegue criar conta.
 4. Em **Authentication → Users → Add user**, crie o seu usuário com **seu email** e o **código de acesso** que você escolher como senha (mínimo de 6 caracteres). Marque **Auto Confirm User**.
 5. Em **Project Settings → API**, copie a **Project URL** e a chave **anon public** e cole em `js/config.js`:

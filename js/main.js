@@ -108,7 +108,7 @@ async function start() {
     $('addRoot').textContent = focus ? '+ sub-ideia' : '+ ideia';
     $('organize').setAttribute('aria-label', focus ? 'Organizar esta ideia' : 'Organizar o jardim');
     $('empty').textContent = focus ? 'ainda sem sub-ideias. use + sub-ideia para criar' : 'clique no centro ou em + ideia para plantar a primeira';
-    $('empty').hidden = list.active || (focus ? garden.childrenOf(focus.id).length > 0 : garden.size > 0);
+    $('empty').hidden = list.active || garden.openChildrenOf(focus?.id ?? null).length > 0;
     document.title = focus ? `${name(focus)} · jardim` : 'jardim';
   };
 
@@ -191,7 +191,8 @@ async function start() {
       map.select(null);
       list.select(null);
     },
-    onError: toast
+    onError: toast,
+    onNotice: toast
   });
 
   garden.subscribe(updateChrome);

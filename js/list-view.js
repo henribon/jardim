@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h, formatDay } from './dom.js';
 import { toneLevel } from './map-layout.js';
 import { colorHex, readableTextOn, toneHex } from './palette.js';
 import { iconSvg } from './icons.js';
@@ -21,6 +21,7 @@ export class ListView {
   #focus = null;
   #selected = null;
   #query = '';
+  #showDone = false;
   #frame = 0;
 
   constructor(el, garden, events) {
@@ -70,7 +71,7 @@ export class ListView {
 
   #folder() {
     const focus = this.#focus ? this.#garden.get(this.#focus) : null;
-    const children = this.#garden.childrenOf(this.#focus);
+    const children = this.#garden.openChildrenOf(this.#focus);
     const rows = [];
     if (focus) rows.push(this.#about(focus));
     rows.push(...children.map(idea => this.#row(idea)));
@@ -78,7 +79,23 @@ export class ListView {
       rows.push(h('p', { class: 'list-empty', textContent: focus ? 'ainda sem sub-ideias' : 'nenhuma ideia ainda' }));
     }
     rows.push(h('button', { class: 'row new', textContent: focus ? '+ sub-ideia' : '+ ideia', onclick: () => this.#events.onAdd(this.#focus) }));
+    rows.push(...this.#history());
     return rows;
+  }
+
+  // Histórico da pasta: o que foi completado aqui dentro, em qualquer nível.
+  #history() {
+    const done = this.#garden.completedWithin(this.#focus);
+    if (!done.length) return [];
+    const toggle = h('button', {
+      class: `history-toggle${this.#showDone ? ' open' : ''}`,
+      textContent: `✓ completas · ${done.length}`,
+      onclick: () => {
+        this.#showDone = !this.#showDone;
+        this.render();
+      }
+    });
+    return [toggle, ...(this.#showDone ? done.map(idea => this.#row(idea, { withPath: true })) : [])];
   }
 
   // A própria pasta aberta, no topo: tocar abre o card dela.
@@ -111,8 +128,8 @@ export class ListView {
   }
 
   #row(idea, { withPath = false } = {}) {
-    const count = this.#garden.childrenOf(idea.id).length;
-    const folder = count > 0 && !withPath;
+    const count = this.#garden.openChildrenOf(idea.id).length;
+    const folder = this.#garden.childrenOf(idea.id).length > 0 && !withPath && !idea.doneAt;
     const hex = colorHex(idea.color);
     const fill = hex ? toneHex(hex, toneLevel(this.#garden, idea.id)) : null;
     const mark = h('span', { class: `mark${fill ? ' filled' : ''}` });
@@ -122,11 +139,13 @@ export class ListView {
     }
     mark.innerHTML = idea.icon ? iconSvg(idea.icon, 16) : '';
     const path = withPath ? this.#garden.ancestors(idea.id).map(name).join(' / ') : '';
-    const note = withPath ? path || 'ideia principal' : this.#preview(idea);
+    const place = withPath ? path || 'ideia principal' : this.#preview(idea);
+    const note = idea.doneAt ? [`completa em ${formatDay(idea.doneAt)}`, place].filter(Boolean).join(' · ') : place;
     const body = h('span', { class: 'row-body' },
       h('span', { class: `row-title${idea.title.trim() ? '' : ' untitled'}`, textContent: name(idea) }),
       note ? h('span', { class: 'row-note', textContent: note }) : null);
     const open = () => {
+      if (idea.doneAt) return this.#events.onSelect(idea.id);
       if (withPath) {
         this.#query = this.#search.value = '';
         return this.#events.onReveal(idea.id);
@@ -134,10 +153,10 @@ export class ListView {
       if (folder) return this.#events.onFocus(idea.id);
       this.#events.onSelect(idea.id);
     };
-    const row = h('div', { class: `row${idea.id === this.#selected ? ' selected' : ''}` },
+    const row = h('div', { class: `row${idea.id === this.#selected ? ' selected' : ''}${idea.doneAt ? ' done' : ''}` },
       h('button', { class: 'row-main', onclick: open, 'aria-label': folder ? `Abrir pasta ${name(idea)}` : `Abrir ${name(idea)}` },
         mark, body,
-        folder ? h('span', { class: 'count', textContent: String(count) }) : null,
+        folder && count ? h('span', { class: 'count', textContent: String(count) }) : null,
         folder ? h('span', { class: 'chevron', textContent: '›' }) : null),
       folder ? h('button', { class: 'row-card', textContent: '⋯', title: 'abrir o card', 'aria-label': `Abrir o card de ${name(idea)}`, onclick: () => this.#events.onSelect(idea.id) }) : null);
     row.dataset.id = idea.id;

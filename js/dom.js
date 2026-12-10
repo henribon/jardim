@@ -14,3 +14,9 @@ export function autosize(textarea) {
   textarea.style.height = 'auto';
   textarea.style.height = `${textarea.scrollHeight}px`;
 }
+
+const DAY = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function formatDay(iso) {
+  return DAY.format(new Date(iso)).replace(/\./g, '').replace(/ de /g, ' ');
+}
