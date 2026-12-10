@@ -1,5 +1,5 @@
 import { h } from './dom.js';
-import { layoutMindMap, organizePatches, toneLevel, FIRST_COLUMN } from './map-layout.js';
+import { layoutMindMap, organizePatches, toneLevel, FIRST_COLUMN, COLUMN_WIDTH } from './map-layout.js';
 import { colorHex, readableTextOn, toneHex } from './palette.js';
 import { iconSvg } from './icons.js';
 
@@ -17,6 +17,9 @@ const COMPACT_CORE_INSET = 64;
 const MIN_VISIBLE_WIDTH = 240;
 const UNTITLED = 'sem título';
 const CROSS_BEND = 0.18;
+const COMPACT_COLUMN = 184;
+const COMPACT_OPEN_DEPTH = 2;
+const FOLDS_KEY = 'jardim:folds';
 
 export class MapView {
   #el;
@@ -38,6 +41,8 @@ export class MapView {
   #layout = [];
   #lastTap = { id: undefined, at: 0 };
   #hint;
+  #folds = readFolds();
+  #anchor = null;
 
   constructor(el, garden, events) {
     this.#el = el;
@@ -54,10 +59,12 @@ export class MapView {
     garden.subscribe(() => this.render());
     addEventListener('resize', () => this.#onResize());
     this.#compact = this.#isCompact();
+    el.classList.toggle('compact', this.#compact);
     this.#apply();
   }
 
   render() {
+    if (this.#el.hidden) return;
     cancelAnimationFrame(this.#frame);
     this.#frame = requestAnimationFrame(() => this.#draw());
   }
@@ -98,6 +105,8 @@ export class MapView {
   }
 
   reveal(id) {
+    this.#garden.ancestors(id).forEach(idea => this.#folds.set(idea.id, false));
+    this.#saveFolds();
     this.#pendingReveal = id;
     this.render();
   }
@@ -118,12 +127,13 @@ export class MapView {
     const bottom = Math.max(...rects.map(r => r.bottom));
     const k = clamp(Math.min(1, (frame.width - FIT_PADDING * 2) / (right - left), (frame.height - FIT_PADDING * 2) / (bottom - top)));
     const offsetY = (top + bottom) / 2 - (frame.top + frame.height / 2);
-    if (k < MIN_FIT_ZOOM) {
+    if (k < MIN_FIT_ZOOM && this.#compact) {
       const inset = Math.max(COMPACT_CORE_INSET, (this.#coreHalf() + 12) * MIN_FIT_ZOOM);
       this.#view = { x: inset - frame.width / 2, y: -offsetY * MIN_FIT_ZOOM, k: MIN_FIT_ZOOM };
     } else {
+      const scale = Math.max(k, MIN_FIT_ZOOM);
       const offsetX = (left + right) / 2 - (frame.left + frame.width / 2);
-      this.#view = { x: -offsetX * k, y: -offsetY * k, k };
+      this.#view = { x: -offsetX * scale, y: -offsetY * scale, k: scale };
     }
     this.#apply();
   }
@@ -136,6 +146,7 @@ export class MapView {
     const compact = this.#isCompact();
     if (compact === this.#compact) return this.#apply();
     this.#compact = compact;
+    this.#el.classList.toggle('compact', compact);
     this.#fitted = false;
     this.render();
   }
@@ -144,7 +155,13 @@ export class MapView {
     if (this.#focus && !this.#garden.get(this.#focus)) return this.#events.onFocus?.(null);
     this.#updateCore();
     const firstColumn = Math.max(FIRST_COLUMN, this.#coreHalf() + CORE_GAP);
-    const { nodes, links } = layoutMindMap(this.#garden, { singleSide: this.#compact, rootId: this.#focus, firstColumn });
+    const { nodes, links } = layoutMindMap(this.#garden, {
+      singleSide: this.#compact,
+      rootId: this.#focus,
+      firstColumn,
+      columnWidth: this.#compact ? COMPACT_COLUMN : COLUMN_WIDTH,
+      collapsed: (idea, depth) => this.#folds.get(idea.id) ?? (this.#compact && depth >= COMPACT_OPEN_DEPTH)
+    });
     this.#layout = nodes;
     const visible = new Set();
     for (const node of nodes) {
@@ -162,7 +179,9 @@ export class MapView {
       this.fit();
     } else {
       this.#apply();
+      this.#keepAnchor();
     }
+    this.#anchor = null;
     if (this.#pendingReveal) this.#revealNow(this.#pendingReveal);
   }
 
@@ -190,6 +209,7 @@ export class MapView {
   #createNode(id) {
     const el = h('div', { class: 'node' },
       h('span', { class: 'label' }, h('span', { class: 'glyph' }), h('span', { class: 'text' })),
+      h('button', { class: 'fold' }),
       h('button', { class: 'add', textContent: '+', 'aria-label': 'Adicionar sub-ideia' }));
     el.dataset.id = id;
     this.#world.append(el);
@@ -197,7 +217,7 @@ export class MapView {
     return el;
   }
 
-  #updateNode(el, { id, title, color, icon, tint, tone, depth, dir, x, y }) {
+  #updateNode(el, { id, title, color, icon, tint, tone, depth, dir, x, y, childCount, hidden }) {
     const classes = ['node', `depth-${Math.min(depth, 3)}`, dir < 0 ? 'left' : 'right'];
     if (id === this.#selected) classes.push('selected');
     if (el.classList.contains('dragging')) classes.push('dragging');
@@ -206,8 +226,14 @@ export class MapView {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     el.style.transform = dir < 0 ? 'translate(-100%,-50%)' : 'translate(0,-50%)';
-    const [label] = el.children;
+    const [label, fold] = el.children;
     const [glyph, text] = label.children;
+    fold.hidden = !childCount;
+    fold.classList.toggle('collapsed', hidden > 0);
+    fold.textContent = hidden ? `+${hidden}` : '−';
+    fold.setAttribute('aria-label', hidden ? `Mostrar ${hidden} sub-ideias` : 'Recolher sub-ideias');
+    fold.title = hidden ? 'mostrar' : 'recolher';
+    if (hidden) fold.style.setProperty('--tint', colorHex(tint) ?? '');
     text.textContent = title.trim() || UNTITLED;
     label.classList.toggle('untitled', !title.trim());
     this.#paint(label, toneHex(colorHex(color), tone), colorHex(tint), tone > 0);
@@ -343,7 +369,7 @@ export class MapView {
 
   #startSingle(event) {
     const node = event.target.closest?.('.node');
-    if (node && !event.target.closest('.add')) return this.#startNodeDrag(event, node);
+    if (node && !event.target.closest('.add, .fold')) return this.#startNodeDrag(event, node);
     return this.#startPan(event);
   }
 
@@ -460,6 +486,7 @@ export class MapView {
   #tap(target) {
     const node = target?.closest?.('.node');
     if (target?.closest?.('.add') && node) return this.#events.onAdd(node.dataset.id);
+    if (target?.closest?.('.fold') && node) return this.#toggleFold(node.dataset.id);
     if (node) {
       if (this.#isDoubleTap(node.dataset.id)) return this.#events.onFocus(node.dataset.id);
       return this.#events.onSelect(node.dataset.id);
@@ -473,11 +500,48 @@ export class MapView {
     this.#events.onBackground();
   }
 
+  #toggleFold(id) {
+    const node = this.#layout.find(item => item.id === id);
+    if (!node) return;
+    this.#folds.set(id, node.hidden === 0);
+    this.#saveFolds();
+    const rect = this.#nodes.get(id).firstChild.getBoundingClientRect();
+    this.#anchor = { id, x: rect.left, y: rect.top };
+    this.render();
+  }
+
+  // Depois de abrir ou recolher um ramo, o mapa se desloca para que a ideia
+  // tocada fique exatamente onde estava na tela.
+  #keepAnchor() {
+    const el = this.#anchor && this.#nodes.get(this.#anchor.id);
+    if (!el) return;
+    const rect = el.firstChild.getBoundingClientRect();
+    this.#view.x -= rect.left - this.#anchor.x;
+    this.#view.y -= rect.top - this.#anchor.y;
+    this.#apply();
+  }
+
+  #saveFolds() {
+    try {
+      localStorage.setItem(FOLDS_KEY, JSON.stringify(Object.fromEntries(this.#folds)));
+    } catch {
+      // sem espaço ou modo privado: os ramos só não ficam lembrados
+    }
+  }
+
   #isDoubleTap(id) {
     const now = performance.now();
     const double = this.#lastTap.id === id && now - this.#lastTap.at < DOUBLE_TAP_MS;
     this.#lastTap = double ? { id: undefined, at: 0 } : { id, at: now };
     return double;
+  }
+}
+
+function readFolds() {
+  try {
+    return new Map(Object.entries(JSON.parse(localStorage.getItem(FOLDS_KEY)) ?? {}));
+  } catch {
+    return new Map();
   }
 }
 

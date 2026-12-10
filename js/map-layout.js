@@ -16,17 +16,22 @@ export function toneLevel(garden, id) {
   return level;
 }
 
-export function layoutMindMap(garden, { singleSide = false, rootId = null, firstColumn = FIRST_COLUMN } = {}) {
+// collapsed(idea, depth) diz se o ramo está recolhido: as sub-ideias dele
+// não entram no mapa e o nó carrega quantas ideias ficaram escondidas.
+export function layoutMindMap(garden, { singleSide = false, rootId = null, firstColumn = FIRST_COLUMN, columnWidth = COLUMN_WIDTH, collapsed = () => false } = {}) {
   const weights = new Map();
-  const weigh = id => {
+  const folded = new Set();
+  const weigh = (id, depth) => {
     const children = garden.childrenOf(id);
-    const weight = children.length ? children.reduce((sum, child) => sum + weigh(child.id), 0) : 1;
+    if (children.length && collapsed(garden.get(id), depth)) folded.add(id);
+    const open = children.length && !folded.has(id);
+    const weight = open ? children.reduce((sum, child) => sum + weigh(child.id, depth + 1), 0) : 1;
     weights.set(id, weight);
     return weight;
   };
 
   const roots = garden.childrenOf(rootId);
-  roots.forEach(root => weigh(root.id));
+  roots.forEach(root => weigh(root.id, 1));
 
   const sides = splitBySide(roots, weights, singleSide);
   const nodes = [];
@@ -43,14 +48,17 @@ export function layoutMindMap(garden, { singleSide = false, rootId = null, first
       title: idea.title,
       color: idea.color,
       icon: idea.icon,
+      childCount: garden.childrenOf(idea.id).length,
+      hidden: folded.has(idea.id) ? garden.descendantIds(idea.id).length - 1 : 0,
       tint,
       tone,
       depth,
       dir,
-      x: dir * (firstColumn + (depth - 1) * COLUMN_WIDTH) + shift.x,
+      x: dir * (firstColumn + (depth - 1) * columnWidth) + shift.x,
       y: (top + weight / 2) * ROW_HEIGHT + shift.y
     });
     links.push({ from: parent.id, to: idea.id, dir, tint });
+    if (folded.has(idea.id)) return;
     let childTop = top;
     garden.childrenOf(idea.id).forEach(child => {
       place(child, depth + 1, childTop, dir, { id: idea.id, shift, tint, color: idea.color, tone });
