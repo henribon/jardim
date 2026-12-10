@@ -35,11 +35,8 @@ const BACKGROUNDS = {
 };
 const BACKGROUND_ORDER = Object.keys(BACKGROUNDS);
 
-const FONTS = {
-  hand: { label: 'à mão', css: '"Caveat", "Segoe Print", cursive' },
-  sans: { label: 'limpa', css: '"Inter Tight", ui-sans-serif, system-ui, sans-serif' },
-  mono: { label: 'máquina', css: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' }
-};
+// A mesma letra do resto do site.
+const SITE_FONT = '"Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
 const SIZES = {
   pen: { min: 1, max: 40, value: 4 },
@@ -86,7 +83,7 @@ const ICONS = {
 
 const round = value => Math.round(value * 10) / 10;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const fontOf = (el, scale = 1) => `${el.bold ? 700 : 500} ${el.size * scale}px ${(FONTS[el.font] ?? FONTS.hand).css}`;
+const fontOf = (el, scale = 1) => `${el.bold ? 700 : 500} ${el.size * scale}px ${SITE_FONT}`;
 const linesOf = el => el.text.split('\n');
 
 const measure = document.createElement('canvas').getContext('2d');
@@ -252,7 +249,6 @@ export class BoardView {
   #tool = 'pen';
   #style = {
     color: COLORS[0],
-    font: 'hand',
     bold: false,
     fill: false,
     sizes: Object.fromEntries(Object.entries(SIZES).map(([kind, { value }]) => [kind, value]))
@@ -318,8 +314,8 @@ export class BoardView {
     this.#el.hidden = false;
     this.#resize();
     this.#loaded ??= this.#load();
-    document.fonts?.load(`500 40px Caveat`).then(() => this.#render());
-    document.fonts?.load(`700 40px Caveat`).then(() => this.#render());
+    document.fonts?.load('500 40px "Inter Tight"').then(() => this.#render());
+    document.fonts?.load('700 40px "Inter Tight"').then(() => this.#render());
   }
 
   close() {
@@ -657,7 +653,6 @@ export class BoardView {
       text: '',
       color: this.#style.color,
       size: this.#style.sizes.text,
-      font: this.#style.font,
       bold: this.#style.bold,
       x: round(world.x),
       y: round(world.y - (this.#style.sizes.text * LINE_HEIGHT) / 2)
@@ -1028,16 +1023,6 @@ export class BoardView {
     ui.sizeValue = h('span', { class: 'size-value' });
     ui.size = h('div', { class: 'opt-group' }, h('span', { class: 'opt-label', textContent: 'tamanho' }), ui.range, ui.sizeValue);
 
-    ui.fonts = Object.entries(FONTS).map(([id, font]) => h('button', {
-      class: 'chip',
-      type: 'button',
-      textContent: font.label,
-      style: `font-family:${font.css.replaceAll('"', "'")}`,
-      'data-font': id,
-      onclick: () => this.#restyle(item => {
-        if (item.sizes || item.type === 'text') item.font = id;
-      })
-    }));
     ui.bold = h('button', {
       class: 'chip bold',
       type: 'button',
@@ -1052,7 +1037,7 @@ export class BoardView {
         });
       }
     });
-    ui.text = h('div', { class: 'opt-group' }, ...ui.fonts, ui.bold);
+    ui.text = h('div', { class: 'opt-group' }, ui.bold);
 
     ui.fill = h('button', {
       class: 'chip fill',
@@ -1101,9 +1086,7 @@ export class BoardView {
     }
 
     ui.text.hidden = type !== 'text';
-    const font = target?.type === 'text' ? target.font : this.#style.font;
     const bold = target?.type === 'text' ? target.bold : this.#style.bold;
-    for (const button of ui.fonts) button.classList.toggle('on', button.dataset.font === font);
     ui.bold.classList.toggle('on', Boolean(bold));
 
     ui.fillGroup.hidden = !FILLABLE.has(type);

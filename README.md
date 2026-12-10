@@ -26,8 +26,8 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
 - **Completas:** no card, **✓ completo** tira a ideia (com as sub-ideias dela) do mapa e da lista, mas ela não é apagada. O histórico aparece no card da ideia de cima, na seção **completas** (com a data), e no fim de cada pasta do modo lista. Ali dá para abrir uma ideia completa e **reabrir**.
 - **Quadro** (botão do pincel no topo, endereço `#/quadro`): um quadro livre para desenhar e escrever, o canto criativo do jardim.
   - Ferramentas (barra da esquerda, com atalho no teclado): **selecionar e mover** (V), **arrastar o quadro** (H), **pincel** (B), **marca-texto** (M), **borracha** (E), **linha** (L), **seta** (A), **retângulo** (R), **círculo** (O) e **texto** (T).
-  - Barra de baixo: cor (12 cores ou qualquer outra no arco-íris), tamanho e, conforme a ferramenta, fonte do texto (**à mão**, **limpa**, **máquina**), negrito e **preencher** para formas.
-  - Com algo selecionado (ou um texto recém-escrito), mudar cor, tamanho ou fonte muda aquele elemento. Arrastar move; Delete apaga; dois cliques num texto editam.
+  - Barra de baixo: cor (12 cores ou qualquer outra no arco-íris), tamanho e, conforme a ferramenta, negrito para o texto (na mesma letra do site) e **preencher** para formas.
+  - Com algo selecionado (ou um texto recém-escrito), mudar cor ou tamanho muda aquele elemento. Arrastar move; Delete apaga; dois cliques num texto editam.
   - Shift ao desenhar linha/seta trava em 45°; em retângulo/círculo deixa os lados iguais.
   - Navegação: arrastar o fundo com a seta, segurar espaço, botão do meio ou dois dedos movem o quadro; ctrl + roda ou pinça dão zoom.
   - Barra da direita: desfazer/refazer (ctrl+Z / ctrl+shift+Z), zoom, enquadrar tudo, trocar o fundo (quadro negro, lousa verde, papel), baixar como PNG e limpar.
