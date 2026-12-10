@@ -1,5 +1,6 @@
 const TABLE = 'ideas';
 const BUCKET = 'ideas';
+const BOARDS = 'boards';
 const FIELDS = ['id', 'parentId', 'title', 'blocks', 'position', 'color', 'icon', 'offsetX', 'offsetY', 'links', 'doneAt'];
 const SIGNED_URL_TTL = 3600;
 const RENEW_MARGIN_MS = 60_000;
@@ -69,5 +70,16 @@ export class SupabaseStore {
     if (error) throw error;
     this.#urls.set(path, { url: data.signedUrl, expiresAt: Date.now() + SIGNED_URL_TTL * 1000 - RENEW_MARGIN_MS });
     return data.signedUrl;
+  }
+
+  async loadBoard() {
+    const { data, error } = await this.#client.from(BOARDS).select('data').eq('user_id', this.#userId).maybeSingle();
+    if (error) throw error;
+    return data?.data ?? null;
+  }
+
+  async saveBoard(board) {
+    const { error } = await this.#client.from(BOARDS).upsert({ user_id: this.#userId, data: board, updated_at: new Date().toISOString() });
+    if (error) throw error;
   }
 }
