@@ -1,4 +1,17 @@
 const STORAGE_KEY = 'jardim:ideas';
+const BOARD_KEY = 'jardim:board';
+
+export function readLocalBoard() {
+  try {
+    return JSON.parse(localStorage.getItem(BOARD_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalBoard(board) {
+  localStorage.setItem(BOARD_KEY, JSON.stringify(board));
+}
 
 export class LocalStore {
   get mode() {
@@ -32,6 +45,14 @@ export class LocalStore {
 
   async imageUrl(block) {
     return block.src;
+  }
+
+  async loadBoard() {
+    return readLocalBoard();
+  }
+
+  async saveBoard(board) {
+    writeLocalBoard(board);
   }
 
   #read() {

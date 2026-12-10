@@ -3,6 +3,7 @@ import { Garden } from './garden.js';
 import { MapView } from './map-view.js';
 import { CardView } from './card-view.js';
 import { ListView } from './list-view.js';
+import { BoardView } from './board-view.js';
 import { LocalStore } from './stores/local-store.js';
 import { h } from './dom.js';
 
@@ -13,6 +14,7 @@ const UNDO_WINDOW = 6000;
 const UNTITLED = 'sem título';
 const FOCUS_ROUTE = /^#\/ideia\/([\w-]+)$/;
 const VIEW_KEY = 'jardim:view';
+const BOARD_ROUTE = '#/quadro';
 const COMPACT_WIDTH = 640;
 
 const toast = (() => {
@@ -74,12 +76,15 @@ async function start() {
   const focusFromUrl = () => location.hash.match(FOCUS_ROUTE)?.[1] ?? null;
 
   const goTo = id => {
-    if (id === map.focus) return;
+    if (id === map.focus && !board.active) return;
     history.pushState(null, '', id ? `#/ideia/${id}` : location.pathname + location.search);
     route();
   };
 
   const route = () => {
+    const onBoard = location.hash === BOARD_ROUTE;
+    if (onBoard !== board.active) showBoard(onBoard);
+    if (onBoard) return;
     let id = focusFromUrl();
     if (id && !garden.get(id)) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -94,6 +99,19 @@ async function start() {
   };
 
   const updateChrome = () => {
+    $('addRoot').hidden = board.active;
+    $('viewToggle').hidden = board.active;
+    $('boardToggle').classList.toggle('on', board.active);
+    $('boardToggle').setAttribute('aria-label', board.active ? 'Voltar ao jardim' : 'Abrir o quadro');
+    $('boardToggle').title = board.active ? 'voltar ao jardim' : 'quadro';
+    if (board.active) {
+      $('trail').replaceChildren(h('i', { textContent: '/' }), h('b', { textContent: 'quadro' }));
+      $('home').disabled = false;
+      $('back').hidden = false;
+      $('empty').hidden = true;
+      document.title = 'quadro · jardim';
+      return;
+    }
     const focus = map.focus ? garden.get(map.focus) : null;
     const name = idea => idea.title.trim() || UNTITLED;
     const path = focus ? [...garden.ancestors(focus.id), focus] : [];
@@ -167,18 +185,44 @@ async function start() {
     }
   });
 
+  let viewMode = 'map';
   const setView = mode => {
+    viewMode = mode;
     const asList = mode === 'list';
     localStorage.setItem(VIEW_KEY, mode);
-    $('map').hidden = asList;
-    $('list').hidden = !asList;
-    document.querySelector('.zoom').hidden = asList;
+    $('map').hidden = board.active || asList;
+    $('list').hidden = board.active || !asList;
+    document.querySelector('.zoom').hidden = board.active || asList;
     $('viewToggle').classList.toggle('on-list', asList);
     $('viewToggle').setAttribute('aria-label', asList ? 'Ver no mapa' : 'Ver em lista');
     $('viewToggle').title = asList ? 'ver no mapa' : 'ver em lista';
-    if (asList) list.render();
+    if (board.active) {
+      // nada a redesenhar: o quadro cobre a tela
+    } else if (asList) list.render();
     else map.refit();
     updateChrome();
+  };
+
+  const board = new BoardView($('board'), store, { onError: toast, onNotice: toast });
+  let gardenUrl = location.pathname + location.search;
+
+  const showBoard = on => {
+    clearUndo();
+    card.close();
+    document.body.classList.toggle('on-board', on);
+    if (on) board.open();
+    else board.close();
+    setView(viewMode);
+  };
+
+  const toggleBoard = () => {
+    if (board.active) {
+      history.pushState(null, '', gardenUrl);
+    } else {
+      gardenUrl = location.pathname + location.search + location.hash;
+      history.pushState(null, '', BOARD_ROUTE);
+    }
+    route();
   };
 
   const card = new CardView($('card'), garden, {
@@ -199,8 +243,9 @@ async function start() {
 
   $('addRoot').addEventListener('click', () => addIdea(map.focus));
   $('viewToggle').addEventListener('click', () => setView(list.active ? 'map' : 'list'));
+  $('boardToggle').addEventListener('click', toggleBoard);
   $('home').addEventListener('click', () => goTo(null));
-  $('back').addEventListener('click', () => goTo(null));
+  $('back').addEventListener('click', () => (board.active ? toggleBoard() : goTo(null)));
   $('organize').addEventListener('click', organize);
   addEventListener('popstate', route);
   addEventListener('hashchange', route);
@@ -212,7 +257,7 @@ async function start() {
   if (signOut) {
     $('logout').hidden = false;
     $('logout').addEventListener('click', async () => {
-      await garden.flush();
+      await Promise.all([garden.flush(), board.flush()]);
       await signOut();
       location.reload();
     });
@@ -222,7 +267,10 @@ async function start() {
     if (event.key === 'Escape') card.close();
   });
   addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') garden.flush();
+    if (document.visibilityState === 'hidden') {
+      garden.flush();
+      board.flush();
+    }
   });
 
   setView(localStorage.getItem(VIEW_KEY) ?? (innerWidth < COMPACT_WIDTH ? 'list' : 'map'));

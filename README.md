@@ -24,6 +24,14 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
 - **Modo lista** (botão ao lado de + ideia): o jardim como pastas. Uma ideia com sub-ideias é uma pasta: tocar entra nela, e o **⋯** abre o card. Uma ideia sem sub-ideias abre o card direto. No topo da pasta fica a própria ideia (tocar abre o card dela), e a trilha do topo volta para os níveis acima. A busca acha qualquer ideia, em qualquer nível, pelo título ou pelo texto. O app lembra o último modo usado; no celular, o primeiro acesso já abre em lista.
 - **Recolher ramos:** o botão ao lado de uma ideia com sub-ideias recolhe o ramo (fica **+N**, quantas ideias estão escondidas) ou volta a mostrar. No celular, o mapa abre mostrando só dois níveis; o resto fica recolhido até você abrir. O que você abre ou recolhe fica lembrado no aparelho.
 - **Completas:** no card, **✓ completo** tira a ideia (com as sub-ideias dela) do mapa e da lista, mas ela não é apagada. O histórico aparece no card da ideia de cima, na seção **completas** (com a data), e no fim de cada pasta do modo lista. Ali dá para abrir uma ideia completa e **reabrir**.
+- **Quadro** (botão do pincel no topo, endereço `#/quadro`): um quadro livre para desenhar e escrever, o canto criativo do jardim.
+  - Ferramentas (barra da esquerda, com atalho no teclado): **selecionar e mover** (V), **arrastar o quadro** (H), **pincel** (B), **marca-texto** (M), **borracha** (E), **linha** (L), **seta** (A), **retângulo** (R), **círculo** (O) e **texto** (T).
+  - Barra de baixo: cor (12 cores ou qualquer outra no arco-íris), tamanho e, conforme a ferramenta, fonte do texto (**à mão**, **limpa**, **máquina**), negrito e **preencher** para formas.
+  - Com algo selecionado (ou um texto recém-escrito), mudar cor, tamanho ou fonte muda aquele elemento. Arrastar move; Delete apaga; dois cliques num texto editam.
+  - Shift ao desenhar linha/seta trava em 45°; em retângulo/círculo deixa os lados iguais.
+  - Navegação: arrastar o fundo com a seta, segurar espaço, botão do meio ou dois dedos movem o quadro; ctrl + roda ou pinça dão zoom.
+  - Barra da direita: desfazer/refazer (ctrl+Z / ctrl+shift+Z), zoom, enquadrar tudo, trocar o fundo (quadro negro, lousa verde, papel), baixar como PNG e limpar.
+  - Salva sozinho. Na nuvem precisa da tabela de `supabase/005-quadro.sql`; sem ela, o quadro salva só no aparelho e avisa.
 - **Sub-cores:** uma sub-ideia com a mesma cor do pai aparece num tom mais fraco, e o tom vai enfraquecendo a cada geração. Escolher outra cor recomeça com a cor cheia.
 
 Sem o Supabase configurado, o app roda em **modo local**: os dados ficam só no navegador, e o selo "local" aparece no topo.
@@ -31,7 +39,7 @@ Sem o Supabase configurado, o app roda em **modo local**: os dados ficam só no 
 ## Configurar o login (uma vez)
 
 1. Crie um projeto em supabase.com.
-2. Em **SQL Editor**, rode o conteúdo de `supabase/schema.sql`. Se o projeto já existia, rode só os arquivos numerados (`002-…`, `003-…`, `004-…`) que ainda não rodou. Ele cria a tabela `ideas`, o bucket de imagens `ideas` e as regras de acesso, para que só o dono veja os próprios dados.
+2. Em **SQL Editor**, rode o conteúdo de `supabase/schema.sql`. Se o projeto já existia, rode só os arquivos numerados (`002-…`, `003-…`, `004-…`, `005-…`) que ainda não rodou. Ele cria as tabelas `ideas` e `boards`, o bucket de imagens `ideas` e as regras de acesso, para que só o dono veja os próprios dados.
 3. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**. Assim ninguém mais consegue criar conta.
 4. Em **Authentication → Users → Add user**, crie o seu usuário com **seu email** e o **código de acesso** que você escolher como senha (mínimo de 6 caracteres). Marque **Auto Confirm User**.
 5. Em **Project Settings → API**, copie a **Project URL** e a chave **anon public** e cole em `js/config.js`:
@@ -71,6 +79,8 @@ js/garden.js                 modelo das ideias (árvore, edição, salvamento)
 js/map-layout.js             cálculo das posições do mapa
 js/map-view.js               desenho do mapa, zoom e arrastar
 js/card-view.js              card da ideia
+js/list-view.js              modo lista (pastas e busca)
+js/board-view.js             quadro de desenho e escrita
 js/blocks.js                 blocos de texto, link e imagem
 js/image.js                  compressão de imagens antes do envio
 js/auth.js                   login no Supabase
