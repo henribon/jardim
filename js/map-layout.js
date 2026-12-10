@@ -22,7 +22,7 @@ export function layoutMindMap(garden, { singleSide = false, rootId = null, first
   const weights = new Map();
   const folded = new Set();
   const weigh = (id, depth) => {
-    const children = garden.childrenOf(id);
+    const children = garden.openChildrenOf(id);
     if (children.length && collapsed(garden.get(id), depth)) folded.add(id);
     const open = children.length && !folded.has(id);
     const weight = open ? children.reduce((sum, child) => sum + weigh(child.id, depth + 1), 0) : 1;
@@ -30,7 +30,7 @@ export function layoutMindMap(garden, { singleSide = false, rootId = null, first
     return weight;
   };
 
-  const roots = garden.childrenOf(rootId);
+  const roots = garden.openChildrenOf(rootId);
   roots.forEach(root => weigh(root.id, 1));
 
   const sides = splitBySide(roots, weights, singleSide);
@@ -48,8 +48,8 @@ export function layoutMindMap(garden, { singleSide = false, rootId = null, first
       title: idea.title,
       color: idea.color,
       icon: idea.icon,
-      childCount: garden.childrenOf(idea.id).length,
-      hidden: folded.has(idea.id) ? garden.descendantIds(idea.id).length - 1 : 0,
+      childCount: garden.openChildrenOf(idea.id).length,
+      hidden: folded.has(idea.id) ? garden.openDescendantCount(idea.id) : 0,
       tint,
       tone,
       depth,
@@ -60,7 +60,7 @@ export function layoutMindMap(garden, { singleSide = false, rootId = null, first
     links.push({ from: parent.id, to: idea.id, dir, tint });
     if (folded.has(idea.id)) return;
     let childTop = top;
-    garden.childrenOf(idea.id).forEach(child => {
+    garden.openChildrenOf(idea.id).forEach(child => {
       place(child, depth + 1, childTop, dir, { id: idea.id, shift, tint, color: idea.color, tone });
       childTop += weights.get(child.id);
     });

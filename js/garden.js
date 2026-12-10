@@ -1,6 +1,6 @@
 const SAVE_DELAY = 500;
 
-const DEFAULTS = { title: '', blocks: [], color: null, icon: null, offsetX: 0, offsetY: 0, links: [] };
+const DEFAULTS = { title: '', blocks: [], color: null, icon: null, offsetX: 0, offsetY: 0, links: [], doneAt: null };
 
 const withDefaults = idea => {
   const merged = { ...DEFAULTS, ...idea, parentId: idea.parentId ?? null };
@@ -57,6 +57,28 @@ export class Garden {
       if (current) chain.unshift(current);
     }
     return chain;
+  }
+
+  // Sub-ideias que ainda aparecem no mapa e na lista (as completas ficam de fora).
+  openChildrenOf(parentId) {
+    return this.childrenOf(parentId).filter(child => !child.doneAt);
+  }
+
+  openDescendantCount(id) {
+    return this.openChildrenOf(id).reduce((sum, child) => sum + 1 + this.openDescendantCount(child.id), 0);
+  }
+
+  // Histórico: tudo que foi completado dentro desta ideia (em qualquer nível),
+  // do mais recente para o mais antigo. Com null, o jardim inteiro.
+  completedWithin(id) {
+    return this.descendantIds(id).slice(1)
+      .map(descendantId => this.get(descendantId))
+      .filter(idea => idea?.doneAt)
+      .sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+  }
+
+  setDone(id, done) {
+    this.edit(id, { doneAt: done ? new Date().toISOString() : null });
   }
 
   descendantIds(id) {

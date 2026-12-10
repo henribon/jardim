@@ -1,4 +1,4 @@
-import { h, autosize } from './dom.js';
+import { h, autosize, formatDay } from './dom.js';
 import { renderBlock, isUrl } from './blocks.js';
 import { compressImage } from './image.js';
 import { PALETTE, colorHex } from './palette.js';
@@ -23,6 +23,9 @@ export class CardView {
   #zoomIn;
   #place;
   #mover;
+  #done;
+  #doneNote;
+  #history;
 
   constructor(el, garden, events) {
     this.#el = el;
@@ -93,6 +96,9 @@ export class CardView {
     this.#linker = h('div', { class: 'linker' });
     this.#place = h('div', { class: 'children' });
     this.#mover = h('div', { class: 'linker' });
+    this.#done = h('button', { class: 'done-btn', onclick: () => this.#toggleDone() });
+    this.#doneNote = h('p', { class: 'done-note' });
+    this.#history = h('div', { class: 'section history' });
     this.#reset = h('button', { class: 'quiet', textContent: 'posição original', onclick: () => this.#garden.edit(this.#id, { offsetX: 0, offsetY: 0 }) });
     this.#zoomIn = h('button', { class: 'quiet', textContent: 'ver só esta ↗', title: 'abrir esta ideia numa página só dela (ou dois cliques no mapa)', onclick: () => this.#events.onFocus(this.#id) });
     this.#files = h('input', {
@@ -111,6 +117,7 @@ export class CardView {
         this.#crumbs,
         h('button', { class: 'icon-btn', textContent: '×', 'aria-label': 'Fechar', onclick: () => this.close() })),
       h('div', { class: 'card-body' },
+        this.#doneNote,
         this.#look,
         this.#title,
         this.#blocks,
@@ -122,6 +129,7 @@ export class CardView {
         h('div', { class: 'section' },
           h('h3', { textContent: 'sub-ideias' }),
           this.#children),
+        this.#history,
         h('div', { class: 'section' },
           h('h3', { textContent: 'conexões' }),
           this.#connections,
@@ -131,6 +139,7 @@ export class CardView {
           this.#place,
           this.#mover)),
       h('div', { class: 'card-foot' },
+        this.#done,
         this.#zoomIn,
         this.#reset,
         h('button', { class: 'danger', textContent: 'excluir ideia', onclick: () => this.#delete() })));
@@ -270,12 +279,41 @@ export class CardView {
       h('i', { textContent: '/' })
     ]);
     this.#crumbs.replaceChildren(...crumbs);
-    const children = this.#garden.childrenOf(this.#id).map(child =>
+    this.#renderDone(idea);
+    const children = this.#garden.openChildrenOf(this.#id).map(child =>
       h('button', { textContent: child.title.trim() || UNTITLED, onclick: () => this.#events.onNavigate(child.id) }));
     this.#children.replaceChildren(...children,
       h('button', { class: 'new', textContent: '+ sub-ideia', onclick: () => this.#events.onAddChild(this.#id) }));
     this.#renderConnections();
     this.#renderPlace();
+  }
+
+  #renderDone(idea) {
+    this.#done.textContent = idea.doneAt ? 'reabrir' : '✓ completo';
+    this.#done.title = idea.doneAt ? 'volta a aparecer no mapa e na lista' : 'some do mapa e da lista, mas fica no histórico';
+    this.#done.classList.toggle('is-done', Boolean(idea.doneAt));
+    this.#doneNote.hidden = !idea.doneAt;
+    this.#doneNote.textContent = idea.doneAt ? `✓ completa em ${formatDay(idea.doneAt)}` : '';
+    const done = this.#garden.completedWithin(this.#id);
+    this.#history.hidden = !done.length;
+    this.#history.replaceChildren(
+      h('h3', { textContent: `completas · ${done.length}` }),
+      h('div', { class: 'history-list' }, done.map(item => h('button', { onclick: () => this.#events.onNavigate(item.id) },
+        h('span', { textContent: `✓ ${item.title.trim() || UNTITLED}` }),
+        h('small', { textContent: [formatDay(item.doneAt), this.#relativePath(item)].filter(Boolean).join(' · ') })))));
+  }
+
+  // Caminho da ideia completa a partir deste card (vazio se for filha direta).
+  #relativePath(item) {
+    const chain = this.#garden.ancestors(item.id);
+    const start = chain.findIndex(ancestor => ancestor.id === this.#id);
+    return chain.slice(start + 1).map(ancestor => ancestor.title.trim() || UNTITLED).join(' / ');
+  }
+
+  #toggleDone() {
+    const done = !this.#idea().doneAt;
+    this.#garden.setDone(this.#id, done);
+    this.#events.onNotice?.(done ? 'completa: saiu do mapa e foi para o histórico' : 'reaberta: voltou para o mapa');
   }
 
   #renderPlace() {
