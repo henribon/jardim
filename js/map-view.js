@@ -12,6 +12,7 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
 const FIT_PADDING = 64;
 const COMPACT_WIDTH = 640;
+const COMPACT_KEY = 'jardim:compact';
 const MIN_FIT_ZOOM = 0.6;
 const COMPACT_CORE_INSET = 64;
 const MIN_VISIBLE_WIDTH = 240;
@@ -36,7 +37,7 @@ export class MapView {
   #pendingReveal = null;
   #pointers = new Map();
   #gesture = null;
-  #compact = false;
+  #compact = readCompact();
   #focus = null;
   #layout = [];
   #lastTap = { id: undefined, at: 0 };
@@ -57,8 +58,7 @@ export class MapView {
     el.append(this.#world, this.#hint);
     this.#bindGestures();
     garden.subscribe(() => this.render());
-    addEventListener('resize', () => this.#onResize());
-    this.#compact = this.#isCompact();
+    addEventListener('resize', () => this.#apply());
     el.classList.toggle('compact', this.#compact);
     this.#apply();
   }
@@ -99,6 +99,19 @@ export class MapView {
     return this.#garden.editMany(changes);
   }
 
+  get compact() {
+    return this.#compact;
+  }
+
+  setCompact(on) {
+    localStorage.setItem(COMPACT_KEY, on ? 'on' : 'off');
+    if (on === this.#compact) return;
+    this.#compact = on;
+    this.#el.classList.toggle('compact', on);
+    this.#fitted = false;
+    this.render();
+  }
+
   refit() {
     this.#fitted = false;
     this.render();
@@ -136,19 +149,6 @@ export class MapView {
       this.#view = { x: -offsetX * scale, y: -offsetY * scale, k: scale };
     }
     this.#apply();
-  }
-
-  #isCompact() {
-    return this.#el.clientWidth < COMPACT_WIDTH;
-  }
-
-  #onResize() {
-    const compact = this.#isCompact();
-    if (compact === this.#compact) return this.#apply();
-    this.#compact = compact;
-    this.#el.classList.toggle('compact', compact);
-    this.#fitted = false;
-    this.render();
   }
 
   #draw() {
@@ -535,6 +535,15 @@ export class MapView {
     this.#lastTap = double ? { id: undefined, at: 0 } : { id, at: now };
     return double;
   }
+}
+
+// Sem escolha salva, a visão encurtada vem ligada só em celular (tela de toque pequena).
+// O tamanho da janela não muda mais o modo: no PC ela só liga pelo botão.
+function readCompact() {
+  const saved = localStorage.getItem(COMPACT_KEY);
+  if (saved) return saved === 'on';
+  const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  return touch && Math.min(screen.width, screen.height) < COMPACT_WIDTH;
 }
 
 function readFolds() {
