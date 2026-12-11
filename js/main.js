@@ -252,6 +252,17 @@ async function start() {
   $('zoomIn').addEventListener('click', () => map.zoom(ZOOM_STEP));
   $('zoomOut').addEventListener('click', () => map.zoom(1 / ZOOM_STEP));
   $('zoomFit').addEventListener('click', () => map.fit());
+  const syncCompact = () => {
+    $('compactToggle').classList.toggle('on', map.compact);
+    $('compactToggle').setAttribute('aria-pressed', String(map.compact));
+    $('compactToggle').title = map.compact ? 'ver mapa completo' : 'visão encurtada';
+  };
+  $('compactToggle').addEventListener('click', () => {
+    map.setCompact(!map.compact);
+    syncCompact();
+    toast(map.compact ? 'visão encurtada' : 'mapa completo');
+  });
+  syncCompact();
   $('modeBadge').hidden = store.mode !== 'local';
 
   if (signOut) {
