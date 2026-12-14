@@ -36,12 +36,11 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
   - Navegação: arrastar o fundo com a seta, segurar espaço, botão do meio ou dois dedos movem o quadro; ctrl + roda ou pinça dão zoom.
   - Barra da direita: desfazer/refazer (ctrl+Z / ctrl+shift+Z), zoom, enquadrar tudo, trocar o fundo (quadro negro, lousa verde, papel), baixar como PNG e limpar.
   - Salva sozinho. Na nuvem precisa da tabela de `supabase/005-quadro.sql`; sem ela, o quadro salva só no aparelho e avisa.
-- **REF** (botão REF no topo, endereço `#/ref`): um mural preto só de imagens de referência, espalhadas tortas e fora do alinhamento, algumas com fita adesiva.
-  - Enviar (botão de envio ou U), colar um print (ctrl+V) ou arrastar arquivos para o mural. Cada imagem cai num canto livre perto do centro, com um giro aleatório.
-  - Arrastar move a imagem (e traz para frente). A bolinha no canto da selecionada gira e muda o tamanho ao mesmo tempo; com shift só muda o tamanho.
-  - Dois cliques abrem a imagem grande. **Espalhar de novo** refaz a bagunça; **enquadrar** (F) mostra tudo.
-  - Delete tira a imagem do mural; ctrl+Z desfaz por uns 20 segundos. Depois disso o arquivo é apagado do Storage também.
-  - Arrastar o fundo ou rolar move o mural; ctrl + roda ou pinça dão zoom.
+- **REF** (botão REF no topo, endereço `#/ref`): um mural preto só de imagens de referência, num grid ordenado mas com cada foto levemente torta e fora do lugar, algumas com fita adesiva. O "torto" de cada foto é fixo, não muda a cada visita.
+  - Enviar (botão de envio ou U), colar um print (ctrl+V) ou arrastar arquivos para o mural. As novas entram no começo do grid.
+  - Arrastar uma foto muda a ordem (no celular, segure um instante antes de arrastar). Tocar abre a imagem grande; as setas passam para a próxima.
+  - Fotos maiores ou menores pelos botões da barra (ou + e −).
+  - O × no canto (ou Delete) tira a imagem do mural; ctrl+Z desfaz por uns 20 segundos. Depois disso o arquivo é apagado do Storage também.
   - Salva sozinho. Na nuvem precisa da tabela de `supabase/006-ref.sql`; sem ela, salva só no aparelho e avisa.
 - **Sub-cores:** uma sub-ideia com a mesma cor do pai aparece num tom mais fraco, e o tom vai enfraquecendo a cada geração. Escolher outra cor recomeça com a cor cheia.
 
