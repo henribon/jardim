@@ -12,7 +12,6 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
 const FIT_PADDING = 64;
 const COMPACT_WIDTH = 640;
-const COMPACT_KEY = 'jardim:compact';
 const MIN_FIT_ZOOM = 0.6;
 const COMPACT_CORE_INSET = 64;
 const MIN_VISIBLE_WIDTH = 240;
@@ -37,7 +36,7 @@ export class MapView {
   #pendingReveal = null;
   #pointers = new Map();
   #gesture = null;
-  #compact = readCompact();
+  #compact = isPhone();
   #focus = null;
   #layout = [];
   #lastTap = { id: undefined, at: 0 };
@@ -104,7 +103,7 @@ export class MapView {
   }
 
   setCompact(on) {
-    localStorage.setItem(COMPACT_KEY, on ? 'on' : 'off');
+    on = on && isPhone();
     if (on === this.#compact) return;
     this.#compact = on;
     this.#el.classList.toggle('compact', on);
@@ -537,14 +536,15 @@ export class MapView {
   }
 }
 
-// Sem escolha salva, a visão encurtada vem ligada só em celular (tela de toque pequena).
-// O tamanho da janela não muda mais o modo: no PC ela só liga pelo botão.
-function readCompact() {
-  const saved = localStorage.getItem(COMPACT_KEY);
-  if (saved) return saved === 'on';
+// A visão encurtada é só do celular (tela de toque pequena): lá ela abre sempre ligada,
+// e o botão troca para o mapa completo só até recarregar. No computador ela não existe.
+export function isPhone() {
   const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
   return touch && Math.min(screen.width, screen.height) < COMPACT_WIDTH;
 }
+
+// Escolha antiga salva pelo botão: não vale mais, para o celular voltar a abrir encurtado.
+localStorage.removeItem('jardim:compact');
 
 function readFolds() {
   try {
