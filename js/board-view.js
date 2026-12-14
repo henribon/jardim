@@ -1,4 +1,6 @@
 import { h } from './dom.js';
+import { compressImage } from './image.js';
+import { IconSearch, prepareSvg } from './icon-search.js';
 import { readLocalBoard, writeLocalBoard } from './stores/local-store.js';
 
 // Quadro: um canto livre para desenhar e escrever. Tudo é guardado como
@@ -46,13 +48,16 @@ const SIZES = {
   marker: { min: 6, max: 60, value: 22 },
   eraser: { min: 6, max: 140, value: 32 },
   shape: { min: 1, max: 24, value: 3 },
-  text: { min: 12, max: 160, value: 40 }
+  text: { min: 12, max: 160, value: 40 },
+  image: { min: 16, max: 1200, value: 160 }
 };
 
 const PATHS = new Set(['pen', 'marker', 'eraser']);
 const SHAPES = new Set(['line', 'arrow', 'rect', 'ellipse']);
 const FILLABLE = new Set(['rect', 'ellipse']);
-const TYPES = new Set([...PATHS, ...SHAPES, 'text']);
+const TYPES = new Set([...PATHS, ...SHAPES, 'text', 'image']);
+// Estilos do texto, que se combinam à vontade.
+const TEXT_FLAGS = ['bold', 'italic', 'underline', 'strike'];
 
 const sizeKind = type => (SHAPES.has(type) ? 'shape' : type in SIZES ? type : null);
 
@@ -69,7 +74,8 @@ const TOOLS = [
   { id: 'arrow', label: 'seta', key: 'a', icon: '<path d="M7 17 17 7"/><path d="M7 7h10v10"/>' },
   { id: 'rect', label: 'retângulo', key: 'r', icon: '<rect width="18" height="14" x="3" y="5" rx="2"/>' },
   { id: 'ellipse', label: 'círculo', key: 'o', icon: '<circle cx="12" cy="12" r="9"/>' },
-  { id: 'text', label: 'texto', key: 't', icon: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>' }
+  { id: 'text', label: 'texto', key: 't', icon: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>' },
+  { id: 'icon', label: 'ícones, logos e imagens', key: 'i', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>' }
 ];
 
 const ICONS = {
@@ -81,12 +87,13 @@ const ICONS = {
   background: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15l6-6 4 4 3-3 5 5"/>',
   export: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
   clear: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
-  fill: '<rect width="16" height="16" x="4" y="4" rx="2" fill="currentColor"/>'
+  fill: '<rect width="16" height="16" x="4" y="4" rx="2" fill="currentColor"/>',
+  png: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>'
 };
 
 const round = value => Math.round(value * 10) / 10;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const fontOf = (el, scale = 1) => `${el.bold ? 700 : 500} ${el.size * scale}px ${(FONTS[el.font] ?? FONTS.hand).css}`;
+const fontOf = (el, scale = 1) => `${el.italic ? 'italic ' : ''}${el.bold ? 700 : 500} ${el.size * scale}px ${(FONTS[el.font] ?? FONTS.hand).css}`;
 const linesOf = el => el.text.split('\n');
 
 const measure = document.createElement('canvas').getContext('2d');
@@ -96,6 +103,7 @@ function rectOf({ x1, y1, x2, y2 }) {
 }
 
 function bounds(el) {
+  if (el.type === 'image') return { x: el.x, y: el.y, w: el.size, h: el.size * el.ratio };
   if (el.type === 'text') {
     measure.font = fontOf(el);
     const width = Math.max(el.size * 0.3, ...linesOf(el).map(line => measure.measureText(line).width));
@@ -163,6 +171,7 @@ function hits(el, p, slop) {
       const d = Math.hypot((p.x - r.x - rx) / rx, (p.y - r.y - ry) / ry);
       return (el.fill && d <= 1) || Math.abs(d - 1) * Math.min(rx, ry) <= reach;
     }
+    case 'image':
     case 'text': {
       const b = bounds(el);
       return p.x >= b.x - slop && p.x <= b.x + b.w + slop && p.y >= b.y - slop && p.y <= b.y + b.h + slop;
@@ -174,7 +183,7 @@ function hits(el, p, slop) {
 
 function translate(el, dx, dy) {
   if (PATHS.has(el.type)) el.points = el.points.map((value, i) => round(value + (i % 2 ? dy : dx)));
-  else if (el.type === 'text') Object.assign(el, { x: round(el.x + dx), y: round(el.y + dy) });
+  else if (el.type === 'text' || el.type === 'image') Object.assign(el, { x: round(el.x + dx), y: round(el.y + dy) });
   else Object.assign(el, { x1: round(el.x1 + dx), y1: round(el.y1 + dy), x2: round(el.x2 + dx), y2: round(el.y2 + dy) });
 }
 
@@ -191,8 +200,62 @@ function tracePath(ctx, pts) {
   ctx.lineTo(pts[pts.length - 2], pts[pts.length - 1]);
 }
 
+// Imagens do quadro: ícones (svg guardado no próprio elemento, recolorível)
+// e imagens enviadas (no armazenamento da nuvem ou, no modo local, em data url).
+const images = new Map();
+let imageSource = () => null;
+let onImageLoad = () => {};
+
+function svgUrl(el) {
+  const svg = el.color ? el.svg.replaceAll('currentColor', el.color) : el.svg;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function imageOf(el) {
+  const key = el.svg ? svgUrl(el) : el.path ?? el.src;
+  if (!key) return null;
+  let entry = images.get(key);
+  if (!entry) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    entry = { img, ready: false, failed: false };
+    images.set(key, entry);
+    img.onload = () => {
+      entry.ready = true;
+      onImageLoad();
+    };
+    img.onerror = () => {
+      entry.failed = true;
+      onImageLoad();
+    };
+    if (el.svg || el.src) img.src = key;
+    else Promise.resolve(imageSource(el)).then(url => {
+      if (url) img.src = url;
+      else img.onerror();
+    }, () => img.onerror());
+  }
+  return entry;
+}
+
+function drawImage(ctx, el) {
+  const entry = imageOf(el);
+  const w = el.size;
+  const height = el.size * el.ratio;
+  if (entry?.ready) return ctx.drawImage(entry.img, el.x, el.y, w, height);
+  // Enquanto carrega (ou se falhou), um contorno no lugar.
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = '#888';
+  ctx.strokeRect(el.x, el.y, w, height);
+}
+
 function drawElement(ctx, el) {
   ctx.save();
+  if (el.type === 'image') {
+    drawImage(ctx, el);
+    return ctx.restore();
+  }
   ctx.globalCompositeOperation = el.type === 'eraser' ? 'destination-out' : 'source-over';
   ctx.globalAlpha = el.type === 'marker' ? MARKER_ALPHA : 1;
   ctx.strokeStyle = ctx.fillStyle = el.color ?? '#000';
@@ -224,7 +287,15 @@ function drawElement(ctx, el) {
   } else if (el.type === 'text') {
     ctx.font = fontOf(el);
     ctx.textBaseline = 'middle';
-    linesOf(el).forEach((line, i) => ctx.fillText(line, el.x, el.y + (i + 0.5) * el.size * LINE_HEIGHT));
+    const thickness = Math.max(1, el.size / (el.bold ? 11 : 15));
+    linesOf(el).forEach((line, i) => {
+      const y = el.y + (i + 0.5) * el.size * LINE_HEIGHT;
+      ctx.fillText(line, el.x, y);
+      if (!line || !(el.underline || el.strike)) return;
+      const width = ctx.measureText(line).width;
+      if (el.underline) ctx.fillRect(el.x, y + el.size * 0.42, width, thickness);
+      if (el.strike) ctx.fillRect(el.x, y + el.size * 0.04 - thickness / 2, width, thickness);
+    });
   }
   ctx.restore();
 }
@@ -233,6 +304,7 @@ function isElement(el) {
   if (!el || !TYPES.has(el.type) || typeof el.size !== 'number') return false;
   if (PATHS.has(el.type)) return Array.isArray(el.points) && el.points.length >= 2;
   if (el.type === 'text') return typeof el.text === 'string';
+  if (el.type === 'image') return ['x', 'y', 'ratio'].every(key => typeof el[key] === 'number') && Boolean(el.svg || el.src || el.path);
   return ['x1', 'y1', 'x2', 'y2'].every(key => typeof el[key] === 'number');
 }
 
@@ -254,6 +326,9 @@ export class BoardView {
     color: COLORS[0],
     font: 'hand',
     bold: false,
+    italic: false,
+    underline: false,
+    strike: false,
     fill: false,
     sizes: Object.fromEntries(Object.entries(SIZES).map(([kind, { value }]) => [kind, value]))
   };
@@ -275,6 +350,7 @@ export class BoardView {
   #saveTimer = 0;
   #frame = 0;
   #baseDirty = true;
+  #icons;
 
   constructor(el, store, events) {
     this.#el = el;
@@ -284,7 +360,15 @@ export class BoardView {
     this.#ctx = this.#canvas.getContext('2d');
     this.#base = document.createElement('canvas');
     this.#grid = h('div', { class: 'board-grid' });
-    el.append(this.#grid, this.#canvas, this.#buildTools(), this.#buildActions(), this.#buildOptions());
+    this.#icons = new IconSearch({
+      onPick: icon => this.#insertIcon(icon),
+      onFiles: files => this.#insertFiles(files),
+      onError: message => this.#events.onError(message),
+      onClose: () => this.#syncIconButton()
+    });
+    el.append(this.#grid, this.#canvas, this.#buildTools(), this.#buildActions(), this.#buildOptions(), this.#icons.el);
+    imageSource = item => this.#store.imageUrl(item);
+    onImageLoad = () => this.#render();
 
     const canvas = this.#canvas;
     canvas.addEventListener('pointerdown', event => this.#onDown(event));
@@ -299,6 +383,18 @@ export class BoardView {
     canvas.addEventListener('dblclick', event => this.#onDoubleClick(event));
     canvas.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
     canvas.addEventListener('contextmenu', event => event.preventDefault());
+    canvas.addEventListener('dragover', event => event.preventDefault());
+    canvas.addEventListener('drop', event => {
+      event.preventDefault();
+      this.#insertFiles(event.dataTransfer?.files ?? [], this.#toWorld(this.#point(event)));
+    });
+    addEventListener('paste', event => {
+      if (!this.active || event.target.closest?.('input, textarea')) return;
+      const files = [...(event.clipboardData?.files ?? [])].filter(file => file.type.startsWith('image/'));
+      if (!files.length) return;
+      event.preventDefault();
+      this.#insertFiles(files);
+    });
     new ResizeObserver(() => this.#resize()).observe(el);
     addEventListener('keydown', event => this.#onKey(event));
     addEventListener('keyup', event => {
@@ -326,15 +422,17 @@ export class BoardView {
     if (!this.active) return;
     this.#commitText();
     this.#select(null);
+    this.#icons.close();
     this.#el.hidden = true;
     this.flush();
   }
 
   setTool(id) {
+    if (id === 'icon') return this.#toggleIcons();
     this.#commitText();
     this.#tool = id;
     if (id !== 'select') this.#select(null);
-    for (const button of this.#ui.tools) button.classList.toggle('on', button.dataset.tool === id);
+    for (const button of this.#ui.tools) if (button.dataset.tool !== 'icon') button.classList.toggle('on', button.dataset.tool === id);
     this.#updateCursor();
     this.#syncOptions();
     this.#render({ base: false });
@@ -658,7 +756,7 @@ export class BoardView {
       color: this.#style.color,
       size: this.#style.sizes.text,
       font: this.#style.font,
-      bold: this.#style.bold,
+      ...Object.fromEntries(TEXT_FLAGS.map(flag => [flag, this.#style[flag]])),
       x: round(world.x),
       y: round(world.y - (this.#style.sizes.text * LINE_HEIGHT) / 2)
     };
@@ -684,6 +782,11 @@ export class BoardView {
     textarea.addEventListener('blur', () => this.#commitText());
     textarea.addEventListener('keydown', event => {
       event.stopPropagation();
+      const shortcut = { b: 'bold', i: 'italic', u: 'underline', x: event.shiftKey ? 'strike' : null }[event.key.toLowerCase()];
+      if ((event.metaKey || event.ctrlKey) && shortcut) {
+        event.preventDefault();
+        return this.#toggleText(shortcut);
+      }
       if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) textarea.blur();
     });
     this.#editor = { textarea, el, isNew, before: JSON.stringify(this.#elements) };
@@ -704,6 +807,7 @@ export class BoardView {
       top: `${el.y * scale + y}px`,
       font: fontOf(el, scale),
       lineHeight: String(LINE_HEIGHT),
+      textDecoration: [el.underline && 'underline', el.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       color: el.color,
       width: '0px',
       height: '0px'
@@ -754,8 +858,102 @@ export class BoardView {
 
   #setColor(color) {
     this.#restyle(item => {
-      if (item.type !== 'eraser') item.color = color;
+      if (item.type === 'eraser' || (item.type === 'image' && !item.color)) return;
+      item.color = color;
     });
+  }
+
+  #toggleText(flag) {
+    const target = this.#editor?.el ?? this.#selected;
+    const on = !(target?.type === 'text' ? target[flag] : this.#style[flag]);
+    this.#restyle(item => {
+      if (item.sizes || item.type === 'text') item[flag] = on;
+    });
+  }
+
+  // --- ícones e imagens ---
+
+  #toggleIcons() {
+    this.#commitText();
+    this.#icons.toggle();
+    this.#syncIconButton();
+  }
+
+  #syncIconButton() {
+    this.#ui.tools?.find(button => button.dataset.tool === 'icon')?.classList.toggle('on', this.#icons.open);
+  }
+
+  #center() {
+    return this.#toWorld({ x: this.#size.w / 2, y: this.#size.h / 2 });
+  }
+
+  #place(el, at = this.#center()) {
+    el.size = round(this.#style.sizes.image / this.#view.scale);
+    el.x = round(at.x - el.size / 2);
+    el.y = round(at.y - (el.size * el.ratio) / 2);
+    // Vários seguidos no mesmo lugar ficam em cascata, sem um cobrir o outro.
+    const step = round(24 / this.#view.scale);
+    while (this.#elements.some(item => item.type === 'image' && item.x === el.x && item.y === el.y)) {
+      el.x = round(el.x + step);
+      el.y = round(el.y + step);
+    }
+    this.#checkpoint();
+    this.#elements.push(el);
+    if (this.#tool !== 'select') this.setTool('select');
+    this.#selected = el;
+    this.#syncOptions();
+    this.#changed();
+  }
+
+  #insertIcon({ svg, ratio, name, mono }) {
+    if (!this.#ready) return;
+    const el = { type: 'image', name, svg, ratio };
+    if (mono) el.color = this.#style.color;
+    this.#place(el);
+  }
+
+  async #insertFiles(fileList, at) {
+    if (!this.#ready) return;
+    const files = [...fileList].filter(file => file.type.startsWith('image/'));
+    for (const file of files) {
+      try {
+        if (file.type === 'image/svg+xml') {
+          const icon = prepareSvg(await file.text());
+          if (!icon) throw new Error('svg inválido');
+          this.#place({ type: 'image', name: file.name, svg: icon.svg, ratio: icon.ratio }, at);
+          continue;
+        }
+        const blob = await compressImage(file);
+        const bitmap = await createImageBitmap(blob);
+        const ratio = round((bitmap.height / bitmap.width) * 1000) / 1000;
+        bitmap.close();
+        const block = await this.#store.uploadImage(blob);
+        const el = { type: 'image', name: file.name, ratio };
+        if (block.path) el.path = block.path;
+        else el.src = block.src;
+        this.#place(el, at);
+      } catch {
+        this.#events.onError('não foi possível colocar a imagem no quadro');
+      }
+    }
+  }
+
+  // Baixa o elemento selecionado (ícone ou imagem) sozinho, como png com fundo transparente.
+  #downloadPng() {
+    const el = this.#selected;
+    if (el?.type !== 'image') return;
+    const entry = imageOf(el);
+    if (!entry?.ready) return this.#events.onNotice?.('a imagem ainda está carregando');
+    const side = el.svg ? 1024 : Math.max(entry.img.naturalWidth, 1);
+    const canvas = Object.assign(document.createElement('canvas'), { width: side, height: Math.max(1, Math.round(side * el.ratio)) });
+    canvas.getContext('2d').drawImage(entry.img, 0, 0, canvas.width, canvas.height);
+    const name = (el.name ?? 'imagem').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w-]+/g, '-');
+    canvas.toBlob(blob => {
+      if (!blob) return this.#events.onError('não foi possível gerar o png');
+      const url = URL.createObjectURL(blob);
+      h('a', { href: url, download: `${name}.png` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, 'image/png');
   }
 
   #setSize(value) {
@@ -957,9 +1155,11 @@ export class BoardView {
       event.preventDefault();
       return this.#deleteSelected();
     }
-    if (event.key === 'Escape') return this.#select(null);
+    if (event.key === 'Escape') return this.#icons.open ? this.#icons.close() : this.#select(null);
     const tool = TOOLS.find(item => item.key === key);
-    if (tool) this.setTool(tool.id);
+    if (!tool) return;
+    event.preventDefault();
+    this.setTool(tool.id);
   }
 
   // --- barras ---
@@ -1038,21 +1238,22 @@ export class BoardView {
         if (item.sizes || item.type === 'text') item.font = id;
       })
     }));
-    ui.bold = h('button', {
-      class: 'chip bold',
+    const flags = {
+      bold: { text: 'N', label: 'negrito (ctrl+B)' },
+      italic: { text: 'I', label: 'itálico (ctrl+I)' },
+      underline: { text: 'S', label: 'sublinhado (ctrl+U)' },
+      strike: { text: 'ab', label: 'riscado (ctrl+shift+X)' }
+    };
+    ui.flags = TEXT_FLAGS.map(flag => h('button', {
+      class: `chip flag ${flag}`,
       type: 'button',
-      textContent: 'N',
-      title: 'negrito',
-      'aria-label': 'Negrito',
-      onclick: () => {
-        const target = this.#editor?.el ?? this.#selected;
-        const bold = !(target?.type === 'text' ? target.bold : this.#style.bold);
-        this.#restyle(item => {
-          if (item.sizes || item.type === 'text') item.bold = bold;
-        });
-      }
-    });
-    ui.text = h('div', { class: 'opt-group' }, ...ui.fonts, ui.bold);
+      textContent: flags[flag].text,
+      title: flags[flag].label,
+      'aria-label': flags[flag].label,
+      'data-flag': flag,
+      onclick: () => this.#toggleText(flag)
+    }));
+    ui.text = h('div', { class: 'opt-group' }, ...ui.fonts, h('i', { class: 'opt-sep' }), ...ui.flags);
 
     ui.fill = h('button', {
       class: 'chip fill',
@@ -1068,7 +1269,15 @@ export class BoardView {
     });
     ui.fillGroup = h('div', { class: 'opt-group' }, ui.fill);
 
-    ui.options = this.#panel('board-options', ui.colors, ui.size, ui.text, ui.fillGroup);
+    ui.png = h('button', {
+      class: 'chip fill',
+      type: 'button',
+      innerHTML: `${svg(ICONS.png)}<span>baixar png</span>`,
+      onclick: () => this.#downloadPng()
+    });
+    ui.imageGroup = h('div', { class: 'opt-group' }, ui.png);
+
+    ui.options = this.#panel('board-options', ui.colors, ui.size, ui.text, ui.fillGroup, ui.imageGroup);
     return ui.options;
   }
 
@@ -1086,7 +1295,7 @@ export class BoardView {
     const kind = sizeKind(type);
     const color = target?.color ?? this.#style.color;
 
-    ui.colors.hidden = target ? type === 'eraser' : ['select', 'hand', 'eraser'].includes(type);
+    ui.colors.hidden = target ? type === 'eraser' || (type === 'image' && !target.color) : ['select', 'hand', 'eraser'].includes(type);
     for (const swatch of ui.swatches) swatch.classList.toggle('on', swatch.title.toLowerCase() === color.toLowerCase());
     ui.custom.classList.toggle('on', !COLORS.some(item => item.toLowerCase() === color.toLowerCase()));
     ui.custom.style.setProperty('--c', color);
@@ -1102,13 +1311,17 @@ export class BoardView {
 
     ui.text.hidden = type !== 'text';
     const font = target?.type === 'text' ? target.font : this.#style.font;
-    const bold = target?.type === 'text' ? target.bold : this.#style.bold;
     for (const button of ui.fonts) button.classList.toggle('on', button.dataset.font === font);
-    ui.bold.classList.toggle('on', Boolean(bold));
+    for (const button of ui.flags) {
+      const flag = button.dataset.flag;
+      button.classList.toggle('on', Boolean(target?.type === 'text' ? target[flag] : this.#style[flag]));
+    }
 
     ui.fillGroup.hidden = !FILLABLE.has(type);
     ui.fill.classList.toggle('on', Boolean(target && FILLABLE.has(type) ? target.fill : this.#style.fill));
 
-    ui.options.hidden = [ui.colors, ui.size, ui.text, ui.fillGroup].every(group => group.hidden);
+    ui.imageGroup.hidden = type !== 'image';
+
+    ui.options.hidden = [ui.colors, ui.size, ui.text, ui.fillGroup, ui.imageGroup].every(group => group.hidden);
   }
 }

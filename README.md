@@ -26,7 +26,11 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
 - **Completas:** no card, **✓ completo** tira a ideia (com as sub-ideias dela) do mapa e da lista, mas ela não é apagada. O histórico aparece no card da ideia de cima, na seção **completas** (com a data), e no fim de cada pasta do modo lista. Ali dá para abrir uma ideia completa e **reabrir**.
 - **Quadro** (botão do pincel no topo, endereço `#/quadro`): um quadro livre para desenhar e escrever, o canto criativo do jardim.
   - Ferramentas (barra da esquerda, com atalho no teclado): **selecionar e mover** (V), **arrastar o quadro** (H), **pincel** (B), **marca-texto** (M), **borracha** (E), **linha** (L), **seta** (A), **retângulo** (R), **círculo** (O) e **texto** (T).
-  - Barra de baixo: cor (12 cores ou qualquer outra no arco-íris), tamanho e, conforme a ferramenta, fonte do texto (**à mão**, **limpa**, **máquina**), negrito e **preencher** para formas.
+  - Barra de baixo: cor (12 cores ou qualquer outra no arco-íris), tamanho e, conforme a ferramenta, fonte do texto (**à mão**, **limpa**, **máquina**), estilos do texto e **preencher** para formas.
+  - Estilos do texto, que se combinam: **negrito** (N, ctrl+B), *itálico* (I, ctrl+I), sublinhado (S, ctrl+U) e ~~riscado~~ (ab, ctrl+shift+X). Os atalhos funcionam enquanto se escreve.
+  - **Ícones, logos e imagens** (botão da imagem, atalho I): uma busca por ícones e logos de marcas, com filtros **tudo**, **logos**, **ícones** e **emoji**. Tocar num resultado coloca no quadro. Vem do [Iconify](https://iconify.design) (gratuito, sem chave; palavras comuns em português são traduzidas para a busca). Ícones de uma cor só aceitam a cor escolhida; logos ficam com as cores originais.
+  - Imagens próprias: **+ enviar imagem** no mesmo painel, colar um print (ctrl+V) ou arrastar um arquivo para o quadro. Na nuvem vão para o bucket `ideas`; no modo local ficam no aparelho.
+  - Com um ícone ou imagem selecionado: o tamanho muda pela barra de baixo e **baixar png** baixa só ele, em PNG com fundo transparente.
   - Com algo selecionado (ou um texto recém-escrito), mudar cor, tamanho ou fonte muda aquele elemento. Arrastar move; Delete apaga; dois cliques num texto editam.
   - Shift ao desenhar linha/seta trava em 45°; em retângulo/círculo deixa os lados iguais.
   - Navegação: arrastar o fundo com a seta, segurar espaço, botão do meio ou dois dedos movem o quadro; ctrl + roda ou pinça dão zoom.
