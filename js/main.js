@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { Garden } from './garden.js';
-import { MapView } from './map-view.js';
+import { MapView, isPhone } from './map-view.js';
 import { CardView } from './card-view.js';
 import { ListView } from './list-view.js';
 import { BoardView } from './board-view.js';
@@ -272,6 +272,7 @@ async function start() {
     syncCompact();
     toast(map.compact ? 'visão encurtada' : 'mapa completo');
   });
+  $('compactToggle').hidden = !isPhone();
   syncCompact();
   $('modeBadge').hidden = store.mode !== 'local';
 
