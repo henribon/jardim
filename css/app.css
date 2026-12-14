@@ -289,6 +289,30 @@ body.on-board .where{background:var(--bg);border:1px solid var(--line);border-ra
 .chip.on{color:var(--bg);background:var(--fg);border-color:var(--fg)}
 .chip.bold{font-weight:800;min-width:30px;justify-content:center}
 .chip.fill svg{width:13px;height:13px}
+.chip.flag{min-width:30px;justify-content:center;font-family:Georgia,"Times New Roman",serif;font-size:14px}
+.chip.flag.bold{font-weight:800}
+.chip.flag.italic{font-style:italic}
+.chip.flag.underline{text-decoration:underline;text-underline-offset:2px}
+.chip.flag.strike{text-decoration:line-through}
+.opt-sep{flex:none;width:1px;height:18px;margin:0 2px;background:var(--line2)}
+.board-icons{left:62px;top:50%;transform:translateY(-50%);z-index:3;width:330px;max-height:min(560px,calc(100% - 170px));flex-direction:column;gap:8px;padding:10px}
+.icons-head{display:flex;gap:6px;align-items:center}
+.icons-input{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line2);border-radius:10px;background:rgba(255,255,255,.04);color:var(--fg);font:inherit;font-size:14px;user-select:text;-webkit-user-select:text}
+.icons-input:focus{outline:none;border-color:var(--muted)}
+.board-icons .icons-head .tool{font-size:20px;line-height:1}
+.icons-filters{display:flex;gap:5px;flex-wrap:wrap}
+.icons-filters .chip{padding:3px 10px;font-size:12px}
+.icons-status{margin:0;font-size:11px;color:var(--muted)}
+.icons-grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;scrollbar-width:thin}
+.icons-grid.words{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px}
+.icon-option{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;transition:background .2s var(--ease),transform .2s var(--ease)}
+.icon-option:hover{background:rgba(255,255,255,.08);transform:scale(1.08)}
+.icon-option.busy{opacity:.4}
+.icon-option img{width:28px;height:28px;object-fit:contain;pointer-events:none}
+.icons-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.icons-foot .chip{font-size:12px}
+.icons-credit{font-size:10px;color:var(--muted);text-decoration:none}
+.icons-credit:hover{color:var(--fg)}
 
 @media (max-width:640px){
   .board-tools,.board-actions{top:68px;transform:none;max-height:calc(100% - 140px)}
@@ -297,4 +321,5 @@ body.on-board .where{background:var(--bg);border:1px solid var(--line);border-ra
   .board-panel .tool{width:34px;height:34px}
   .board-options{bottom:10px;width:calc(100% - 20px);flex-wrap:wrap;justify-content:center;gap:8px 12px;padding:8px 10px;border-radius:18px}
   .size-range{width:80px}
+  .board-icons{left:8px;right:8px;top:68px;transform:none;width:auto;max-height:calc(100% - 150px)}
 }
