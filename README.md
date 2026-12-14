@@ -35,6 +35,7 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
   - Shift ao desenhar linha/seta trava em 45°; em retângulo/círculo deixa os lados iguais.
   - Navegação: arrastar o fundo com a seta, segurar espaço, botão do meio ou dois dedos movem o quadro; ctrl + roda ou pinça dão zoom.
   - Barra da direita: desfazer/refazer (ctrl+Z / ctrl+shift+Z), zoom, enquadrar tudo, trocar o fundo (quadro negro, lousa verde, papel), baixar como PNG e limpar.
+  - Imagens apagadas do quadro saem também do Storage quando não dá mais para desfazer (ou na próxima vez que o quadro abrir).
   - Salva sozinho. Na nuvem precisa da tabela de `supabase/005-quadro.sql`; sem ela, o quadro salva só no aparelho e avisa.
 - **REF** (botão REF no topo, endereço `#/ref`): um mural preto só de imagens de referência, num grid ordenado mas com cada foto levemente torta e fora do lugar, algumas com fita adesiva. O "torto" de cada foto é fixo, não muda a cada visita.
   - Enviar (botão de envio ou U), colar um print (ctrl+V) ou arrastar arquivos para o mural. As novas entram no começo do grid.

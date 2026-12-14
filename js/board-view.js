@@ -308,6 +308,12 @@ function isElement(el) {
   return ['x1', 'y1', 'x2', 'y2'].every(key => typeof el[key] === 'number');
 }
 
+const PATH_IN_SNAPSHOT = /"path":"((?:[^"\\]|\\.)*)"/g;
+
+function imagePaths(elements) {
+  return new Set(elements.filter(el => el.type === 'image' && el.path).map(el => el.path));
+}
+
 export class BoardView {
   #el;
   #store;
@@ -343,6 +349,9 @@ export class BoardView {
   #space = false;
   #past = [];
   #future = [];
+  #orphans = new Set();
+  #known = new Set();
+  #removing = false;
   #loaded = null;
   #ready = false;
   #offline = false;
@@ -444,8 +453,11 @@ export class BoardView {
     this.#dirty = false;
     const board = { version: 1, background: this.#background, elements: this.#elements };
     if (this.#offline) return this.#saveLocally(board);
+    this.#collectOrphans();
+    if (this.#orphans.size) board.orphans = [...this.#orphans];
     try {
       await this.#store.saveBoard(board);
+      this.#removeOrphans();
     } catch (error) {
       if (this.#store.mode === 'local') return this.#events.onError('não foi possível salvar o quadro neste aparelho');
       this.#goOffline(error);
@@ -464,12 +476,50 @@ export class BoardView {
       board = readLocalBoard();
     }
     this.#elements = Array.isArray(board?.elements) ? board.elements.filter(isElement) : [];
+    this.#known = imagePaths(this.#elements);
+    if (!this.#offline && Array.isArray(board?.orphans)) {
+      for (const path of board.orphans) if (typeof path === 'string') this.#orphans.add(path);
+      this.#removeOrphans();
+    }
     this.#background = board?.background in BACKGROUNDS ? board.background : 'slate';
     this.#style.color = BACKGROUNDS[this.#background].ink;
     this.#applyBackground();
     this.#ready = true;
     this.#fit();
     this.#syncOptions();
+  }
+
+  // --- imagens que saíram do quadro ---
+  // Uma imagem apagada do quadro ainda pode voltar pelo desfazer, então o arquivo só sai
+  // do armazenamento quando nem o quadro nem o histórico usam mais. Até lá fica em
+  // "orphans", que vai junto com o quadro salvo: se a página fechar antes, a limpeza
+  // termina na próxima vez que o quadro abrir (aí o histórico já não existe).
+
+  #collectOrphans() {
+    const live = imagePaths(this.#elements);
+    for (const path of this.#known) if (!live.has(path)) this.#orphans.add(path);
+    for (const path of live) this.#orphans.delete(path);
+    this.#known = live;
+  }
+
+  async #removeOrphans() {
+    if (this.#offline || this.#store.mode === 'local' || this.#removing) return;
+    const live = imagePaths(this.#elements);
+    const held = new Set([...this.#past, ...this.#future].flatMap(snapshot => [...snapshot.matchAll(PATH_IN_SNAPSHOT)].map(match => JSON.parse(`"${match[1]}"`))));
+    const gone = [...this.#orphans].filter(path => !live.has(path) && !held.has(path));
+    if (!gone.length) return;
+    this.#removing = true;
+    try {
+      await this.#store.removeImages(gone.map(path => ({ path })));
+      gone.forEach(path => this.#orphans.delete(path));
+      this.#dirty = true;
+      clearTimeout(this.#saveTimer);
+      this.#saveTimer = setTimeout(() => this.flush(), SAVE_DELAY);
+    } catch {
+      // fica para a próxima vez
+    } finally {
+      this.#removing = false;
+    }
   }
 
   #goOffline(error) {
@@ -929,8 +979,10 @@ export class BoardView {
         bitmap.close();
         const block = await this.#store.uploadImage(blob);
         const el = { type: 'image', name: file.name, ratio };
-        if (block.path) el.path = block.path;
-        else el.src = block.src;
+        if (block.path) {
+          el.path = block.path;
+          this.#known.add(block.path);
+        } else el.src = block.src;
         this.#place(el, at);
       } catch {
         this.#events.onError('não foi possível colocar a imagem no quadro');
