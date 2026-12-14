@@ -1,5 +1,18 @@
 const STORAGE_KEY = 'jardim:ideas';
 const BOARD_KEY = 'jardim:board';
+const REFS_KEY = 'jardim:refs';
+
+export function readLocalRefs() {
+  try {
+    return JSON.parse(localStorage.getItem(REFS_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalRefs(refs) {
+  localStorage.setItem(REFS_KEY, JSON.stringify(refs));
+}
 
 export function readLocalBoard() {
   try {
@@ -53,6 +66,14 @@ export class LocalStore {
 
   async saveBoard(board) {
     writeLocalBoard(board);
+  }
+
+  async loadRefs() {
+    return readLocalRefs();
+  }
+
+  async saveRefs(refs) {
+    writeLocalRefs(refs);
   }
 
   #read() {
