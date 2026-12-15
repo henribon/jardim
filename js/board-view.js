@@ -1,7 +1,7 @@
 import { h } from './dom.js';
 import { compressImage } from './image.js';
 import { IconSearch, prepareSvg } from './icon-search.js';
-import { readLocalBoard, writeLocalBoard } from './stores/local-store.js';
+import { clearLocalBoard, readLocalBoard, writeLocalBoard } from './stores/local-store.js';
 
 // Quadro: um canto livre para desenhar e escrever. Tudo é guardado como
 // elementos (traços, formas e textos) em coordenadas do quadro, então dá para
@@ -26,7 +26,6 @@ const FIT_MAX_SCALE = 1.5;
 const EXPORT_PADDING = 40;
 const EXPORT_SCALE = 2;
 const EXPORT_MAX_SIDE = 8000;
-const MISSING_TABLE = new Set(['PGRST205', '42P01']);
 
 const COLORS = ['#f4f1ea', '#1a1a1a', '#f5df4d', '#ffbe98', '#ff6f61', '#bb2649', '#f7cac9', '#b565a7', '#92a8d1', '#0f4c81', '#45b8ac', '#88b04b'];
 
@@ -422,6 +421,8 @@ export class BoardView {
   open() {
     this.#el.hidden = false;
     this.#resize();
+    // Se da última vez a nuvem falhou, tenta de novo (e leva para lá o que ficou no aparelho).
+    if (this.#offline && this.#ready) this.#loaded = this.flush().then(() => this.#load());
     this.#loaded ??= this.#load();
     document.fonts?.load(`500 40px Caveat`).then(() => this.#render());
     document.fonts?.load(`700 40px Caveat`).then(() => this.#render());
@@ -471,6 +472,18 @@ export class BoardView {
     let board = null;
     try {
       board = await this.#store.loadBoard();
+      this.#offline = false;
+      // O que ficou salvo só neste aparelho (quando a nuvem falhou) vai para a nuvem, junto com o que já está lá.
+      const local = this.#store.mode === 'cloud' ? readLocalBoard() : null;
+      if (local && Array.isArray(local.elements)) {
+        const seen = new Set((board?.elements ?? []).map(element => JSON.stringify(element)));
+        const extra = local.elements.filter(element => !seen.has(JSON.stringify(element)));
+        if (extra.length) {
+          board = { ...local, ...board, elements: [...(board?.elements ?? []), ...extra] };
+          await this.#store.saveBoard(board);
+        }
+        clearLocalBoard();
+      }
     } catch (error) {
       this.#goOffline(error);
       board = readLocalBoard();
@@ -525,9 +538,8 @@ export class BoardView {
   #goOffline(error) {
     if (this.#offline) return;
     this.#offline = true;
-    this.#events.onError(MISSING_TABLE.has(error?.code)
-      ? 'o quadro está salvando só neste aparelho: rode supabase/005-quadro.sql no Supabase'
-      : 'sem conexão com o quadro na nuvem: salvando só neste aparelho por enquanto');
+    console.warn('Quadro: nuvem indisponível', error);
+    this.#events.onError('sem conexão com o quadro na nuvem: salvando só neste aparelho por enquanto');
   }
 
   #saveLocally(board) {

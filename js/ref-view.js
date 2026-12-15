@@ -1,12 +1,11 @@
 import { h } from './dom.js';
 import { compressImage } from './image.js';
-import { readLocalRefs, writeLocalRefs } from './stores/local-store.js';
+import { clearLocalRefs, readLocalRefs, writeLocalRefs } from './stores/local-store.js';
 
 // REF: um mural preto de imagens de referência num grid ordenado, mas com cada foto
 // levemente torta e fora do lugar, como fotos coladas à mão. A ordem é a da lista.
 
 const SAVE_DELAY = 800;
-const MISSING_TABLE = new Set(['PGRST205', '42P01']);
 const TRASH_DELAY = 20_000;
 const DRAG_THRESHOLD = 6;
 const HOLD_DELAY = 350;
@@ -112,6 +111,8 @@ export class RefView {
 
   open() {
     this.#el.hidden = false;
+    // Se da última vez a nuvem falhou, tenta de novo (e leva para lá o que ficou no aparelho).
+    if (this.#offline && this.#ready) this.#loaded = this.flush().then(() => this.#load());
     this.#loaded ??= this.#load();
   }
 
@@ -128,7 +129,7 @@ export class RefView {
     clearTimeout(this.#saveTimer);
     if (!this.#dirty) return;
     this.#dirty = false;
-    const refs = { version: 2, items: this.#items.map(({ id, name, ratio, path, src }) => ({ id, name, ratio, ...(path ? { path } : { src }) })) };
+    const refs = this.#serialize();
     if (this.#offline) return this.#saveLocally(refs);
     try {
       await this.#store.saveRefs(refs);
@@ -141,25 +142,63 @@ export class RefView {
 
   // --- carregar e salvar ---
 
+  #serialize() {
+    return { version: 2, items: this.#items.map(({ id, name, ratio, path, src }) => ({ id, name, ratio, ...(path ? { path } : { src }) })) };
+  }
+
   async #load() {
     let refs = null;
     try {
       refs = await this.#store.loadRefs();
+      this.#offline = false;
     } catch (error) {
       this.#goOffline(error);
       refs = readLocalRefs();
     }
     this.#items = Array.isArray(refs?.items) ? refs.items.filter(isItem) : [];
+    if (!this.#offline && this.#store.mode === 'cloud') await this.#adoptLocal();
     this.#ready = true;
     this.#render();
+  }
+
+  // Imagens que ficaram salvas só neste aparelho (quando a nuvem falhou) vão para a nuvem,
+  // para aparecerem em qualquer aparelho. Depois a cópia do aparelho é apagada.
+  async #adoptLocal() {
+    const local = readLocalRefs();
+    if (!Array.isArray(local?.items)) return;
+    const known = new Set(this.#items.map(item => item.id));
+    const missing = local.items.filter(item => isItem(item) && !known.has(item.id));
+    let failed = 0;
+    for (const item of missing) {
+      try {
+        if (!item.path) {
+          const stored = await this.#store.uploadImage(await (await fetch(item.src)).blob());
+          item.path = stored.path;
+          delete item.src;
+        }
+        this.#items.push(item);
+      } catch {
+        failed += 1;
+      }
+    }
+    if (failed) return this.#events.onError('algumas referências deste aparelho não foram para a nuvem; tente de novo depois');
+    if (missing.length) {
+      try {
+        this.#dirty = true;
+        await this.#store.saveRefs(this.#serialize());
+        this.#dirty = false;
+      } catch (error) {
+        return this.#goOffline(error);
+      }
+    }
+    clearLocalRefs();
   }
 
   #goOffline(error) {
     if (this.#offline) return;
     this.#offline = true;
-    this.#events.onError(MISSING_TABLE.has(error?.code)
-      ? 'as referências estão salvando só neste aparelho: rode supabase/006-ref.sql no Supabase'
-      : 'sem conexão com a nuvem: as referências estão salvando só neste aparelho por enquanto');
+    console.warn('REF: nuvem indisponível', error);
+    this.#events.onError('sem conexão com a nuvem: as referências estão salvando só neste aparelho por enquanto');
   }
 
   #saveLocally(refs) {
