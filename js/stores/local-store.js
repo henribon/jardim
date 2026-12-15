@@ -14,12 +14,20 @@ export function writeLocalRefs(refs) {
   localStorage.setItem(REFS_KEY, JSON.stringify(refs));
 }
 
+export function clearLocalRefs() {
+  localStorage.removeItem(REFS_KEY);
+}
+
 export function readLocalBoard() {
   try {
     return JSON.parse(localStorage.getItem(BOARD_KEY));
   } catch {
     return null;
   }
+}
+
+export function clearLocalBoard() {
+  localStorage.removeItem(BOARD_KEY);
 }
 
 export function writeLocalBoard(board) {

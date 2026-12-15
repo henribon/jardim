@@ -5,6 +5,10 @@ const REFS = 'refs';
 const FIELDS = ['id', 'parentId', 'title', 'blocks', 'position', 'color', 'icon', 'offsetX', 'offsetY', 'links', 'doneAt'];
 const SIGNED_URL_TTL = 3600;
 const RENEW_MARGIN_MS = 60_000;
+const MISSING_TABLE = new Set(['PGRST205', '42P01']);
+// Sem a tabela no banco, o documento (quadro ou REF) vira um arquivo json no Storage,
+// que já existe desde o schema.sql. Assim continua na nuvem e igual em todo aparelho.
+const DOC_FOLDERS = { [BOARDS]: 'quadro', [REFS]: 'ref' };
 
 const toColumn = field => field.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 
@@ -74,24 +78,60 @@ export class SupabaseStore {
   }
 
   async loadBoard() {
-    const { data, error } = await this.#client.from(BOARDS).select('data').eq('user_id', this.#userId).maybeSingle();
-    if (error) throw error;
-    return data?.data ?? null;
+    return this.#loadDoc(BOARDS);
   }
 
   async saveBoard(board) {
-    const { error } = await this.#client.from(BOARDS).upsert({ user_id: this.#userId, data: board, updated_at: new Date().toISOString() });
-    if (error) throw error;
+    await this.#saveDoc(BOARDS, board);
   }
 
   async loadRefs() {
-    const { data, error } = await this.#client.from(REFS).select('data').eq('user_id', this.#userId).maybeSingle();
-    if (error) throw error;
-    return data?.data ?? null;
+    return this.#loadDoc(REFS);
   }
 
   async saveRefs(refs) {
-    const { error } = await this.#client.from(REFS).upsert({ user_id: this.#userId, data: refs, updated_at: new Date().toISOString() });
+    await this.#saveDoc(REFS, refs);
+  }
+
+  // Tabelas que não existem no banco: o documento vai para o Storage.
+  #inFiles = new Set();
+
+  async #loadDoc(table) {
+    if (!this.#inFiles.has(table)) {
+      const { data, error } = await this.#client.from(table).select('data').eq('user_id', this.#userId).maybeSingle();
+      if (!error) return data?.data ?? null;
+      if (!MISSING_TABLE.has(error.code)) throw error;
+      this.#inFiles.add(table);
+    }
+    const [latest] = await this.#docFiles(table);
+    if (!latest) return null;
+    const { data, error } = await this.#client.storage.from(BUCKET).download(latest);
     if (error) throw error;
+    return JSON.parse(await data.text());
+  }
+
+  async #saveDoc(table, doc) {
+    if (!this.#inFiles.has(table)) {
+      const { error } = await this.#client.from(table).upsert({ user_id: this.#userId, data: doc, updated_at: new Date().toISOString() });
+      if (!error) return;
+      if (!MISSING_TABLE.has(error.code)) throw error;
+      this.#inFiles.add(table);
+    }
+    // Cada versão é um arquivo novo (o Storage daqui não deixa sobrescrever); depois as antigas saem.
+    const name = `${String(Date.now()).padStart(15, '0')}-${crypto.randomUUID().slice(0, 8)}.json`;
+    const path = `${this.#userId}/${DOC_FOLDERS[table]}/${name}`;
+    const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+    const { error } = await this.#client.storage.from(BUCKET).upload(path, blob, { contentType: 'application/json' });
+    if (error) throw error;
+    const old = (await this.#docFiles(table)).filter(file => file < path);
+    if (old.length) await this.#client.storage.from(BUCKET).remove(old);
+  }
+
+  // Arquivos do documento, do mais novo para o mais antigo.
+  async #docFiles(table) {
+    const folder = `${this.#userId}/${DOC_FOLDERS[table]}`;
+    const { data, error } = await this.#client.storage.from(BUCKET).list(folder, { limit: 100, sortBy: { column: 'name', order: 'desc' } });
+    if (error) throw error;
+    return data.filter(file => file.name.endsWith('.json')).map(file => `${folder}/${file.name}`).sort().reverse();
   }
 }
