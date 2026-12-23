@@ -38,6 +38,8 @@ Site estático (HTML, CSS e JavaScript puro, sem build), feito para o GitHub Pag
   - Imagens apagadas do quadro saem também do Storage quando não dá mais para desfazer (ou na próxima vez que o quadro abrir).
   - Salva sozinho, na nuvem, e aparece igual em qualquer aparelho. Usa a tabela de `supabase/005-quadro.sql`; sem ela, o quadro vira um arquivo no bucket `ideas` (continua na nuvem). Se a nuvem cair, salva no aparelho e, quando ela volta, leva o que ficou no aparelho para a nuvem.
 - **REF** (botão REF no topo, endereço `#/ref`): um mural preto só de imagens de referência, num grid ordenado mas com cada foto levemente torta e fora do lugar, algumas com fita adesiva. O "torto" de cada foto é fixo, não muda a cada visita.
+  - **Categorias:** a REF abre nas categorias, cada uma um montinho com as primeiras fotos dela. **ALL** vem sempre primeiro e abre o mural inteiro, como antes. **+ nova categoria** cria uma (ex.: CASA). Dentro de uma categoria, o que você envia já entra nela; o **⋯** ao lado do nome renomeia ou apaga a categoria (as fotos continuam em ALL). Cada categoria tem endereço próprio (`#/ref/<id>`, ALL é `#/ref/all`).
+  - A etiqueta no canto de cada foto marca em quais categorias ela está (pode estar em várias). Dentro de uma categoria, o × só tira a foto dela; em ALL, tira do mural.
   - Enviar (botão de envio ou U), colar um print (ctrl+V) ou arrastar arquivos para o mural. As novas entram no começo do grid.
   - Arrastar uma foto muda a ordem (no celular, segure um instante antes de arrastar). Tocar abre a imagem grande; as setas passam para a próxima.
   - Fotos maiores ou menores pelos botões da barra (ou + e −).
