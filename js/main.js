@@ -17,6 +17,8 @@ const FOCUS_ROUTE = /^#\/ideia\/([\w-]+)$/;
 const VIEW_KEY = 'jardim:view';
 const PAGE_ROUTES = { '#/quadro': 'quadro', '#/ref': 'ref' };
 const PAGE_TITLES = { quadro: 'quadro', ref: 'ref' };
+const REF_ROUTE = /^#\/ref\/([\w-]+)$/;
+const pageFromHash = hash => PAGE_ROUTES[hash] ?? (REF_ROUTE.test(hash) ? 'ref' : null);
 const COMPACT_WIDTH = 640;
 
 const toast = (() => {
@@ -84,8 +86,9 @@ async function start() {
   };
 
   const route = () => {
-    const next = PAGE_ROUTES[location.hash] ?? null;
+    const next = pageFromHash(location.hash);
     if (next !== page) showPage(next);
+    if (next === 'ref') refs.show(location.hash.match(REF_ROUTE)?.[1] ?? null).then(updateChrome);
     if (next) return;
     let id = focusFromUrl();
     if (id && !garden.get(id)) {
@@ -109,8 +112,17 @@ async function start() {
     $('refToggle').classList.toggle('on', page === 'ref');
     $('refToggle').setAttribute('aria-label', page === 'ref' ? 'Voltar ao jardim' : 'Abrir as referências');
     $('refToggle').title = page === 'ref' ? 'voltar ao jardim' : 'referências';
-    if (page) {
+    if (page === 'ref' && refs.viewName) {
+      $('trail').replaceChildren(
+        h('i', { textContent: '/' }),
+        h('button', { textContent: PAGE_TITLES.ref, onclick: () => openRef(null) }),
+        h('i', { textContent: '/' }),
+        h('b', { textContent: refs.viewName.toLocaleUpperCase('pt-BR') })
+      );
+    } else if (page) {
       $('trail').replaceChildren(h('i', { textContent: '/' }), h('b', { textContent: PAGE_TITLES[page] }));
+    }
+    if (page) {
       $('home').disabled = false;
       $('back').hidden = false;
       $('empty').hidden = true;
@@ -209,7 +221,11 @@ async function start() {
   };
 
   const board = new BoardView($('board'), store, { onError: toast, onNotice: toast });
-  const refs = new RefView($('ref'), store, { onError: toast, onNotice: toast });
+  const openRef = view => {
+    history.pushState(null, '', view ? `#/ref/${view}` : '#/ref');
+    route();
+  };
+  const refs = new RefView($('ref'), store, { onError: toast, onNotice: toast, onView: openRef, onViewName: () => updateChrome() });
   const pages = { quadro: board, ref: refs };
   let page = null;
   let gardenUrl = location.pathname + location.search;

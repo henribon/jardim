@@ -355,9 +355,69 @@ body.on-board .where{background:var(--bg);border:1px solid var(--line);border-ra
 .ref-lightbox{position:fixed;inset:0;z-index:4;display:grid;place-items:center;padding:40px;background:rgba(0,0,0,.9);cursor:zoom-out;animation:ref-fade .25s var(--ease)}
 .ref-lightbox img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 @keyframes ref-fade{from{opacity:0}}
-@media (hover:none){.ref-item:not(.on) .ref-remove{opacity:0;pointer-events:none}}
+@media (hover:none){.ref-item:not(.on) .ref-remove,.ref-item:not(.on) .ref-tag{opacity:0;pointer-events:none}}
+/* REF: etiqueta das categorias em cada foto */
+.ref-tag{position:absolute;z-index:2;top:-10px;right:22px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#0d0d0d;border:1px solid var(--line2);color:var(--muted);opacity:0;transition:opacity .2s var(--ease),color .2s var(--ease)}
+.ref-tag svg{width:13px;height:13px}
+.ref-tag:hover{color:var(--fg)}
+.ref-item:hover .ref-tag,.ref-item.on .ref-tag{opacity:1}
+.ref.reordering .ref-tag{opacity:0}
+/* REF: as categorias, cada uma um montinho de fotos com o nome embaixo */
+.ref.on-shelf .ref-actions [data-action=bigger],.ref.on-shelf .ref-actions [data-action=smaller]{display:none}
+.ref-shelf{max-width:1500px;margin:0 auto;padding:92px 84px 90px 48px}
+.ref-shelf-note{margin:0 0 26px 6px;font:500 30px/1 Caveat,cursive;color:rgba(244,241,234,.45);transform:rotate(-2deg);transform-origin:left}
+.ref-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:56px 40px}
+.ref-cat{display:flex;flex-direction:column;align-items:center;gap:22px;color:var(--fg);text-align:center}
+.ref-stack{position:relative;width:100%;aspect-ratio:1.1;display:grid;place-items:center}
+.ref-stack .ref-photo{position:absolute;z-index:var(--z);max-width:74%;max-height:80%;transform:translateX(var(--dx)) rotate(var(--tilt));transition:transform .35s var(--ease),box-shadow .25s var(--ease)}
+.ref-stack .ref-photo.wide{width:74%}
+.ref-stack .ref-photo.tall{height:80%;width:auto}
+.ref-cat:hover .ref-stack .ref-photo{transform:translateX(calc(var(--dx) * 1.7)) rotate(calc(var(--tilt) * 1.5)) translateY(-4px)}
+.ref-cat:hover .ref-stack .ref-photo:first-child{transform:translateY(-6px) rotate(var(--tilt)) scale(1.03)}
+.ref-stack-empty{width:62%;aspect-ratio:1.25;display:grid;place-items:center;border:1.5px dashed rgba(255,255,255,.16);font:500 24px/1 Caveat,cursive;color:rgba(244,241,234,.3);transform:rotate(-2deg)}
+.ref-cat-name{display:flex;flex-direction:column;align-items:center;gap:2px}
+.ref-cat-name b{font-size:19px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.ref-cat-name small{font-size:12px;color:var(--muted)}
+.ref-cat.all .ref-cat-name b{padding:1px 10px;border-radius:999px;background:var(--fg);color:var(--bg)}
+.ref-cat.new{color:var(--muted)}
+.ref-cat.new .ref-cat-name b{font-size:14px;font-weight:700;letter-spacing:0;text-transform:none}
+.ref-plus{width:62%;aspect-ratio:1.25;display:grid;place-items:center;border:1.5px dashed rgba(255,255,255,.16);border-radius:4px;font-size:34px;font-weight:500;color:var(--dim);transition:border-color .3s var(--ease),color .3s var(--ease)}
+.ref-cat.new:hover .ref-plus{border-color:var(--muted);color:var(--fg)}
+.ref-name-input{align-self:center;padding:10px 14px;border:1px solid var(--muted);border-radius:10px;background:var(--card);font-size:15px;font-weight:700;color:var(--fg);text-transform:uppercase;letter-spacing:.06em}
+.ref-cats .ref-name-input{width:100%;max-width:260px;margin-top:40%}
+/* REF: topo de uma categoria */
+.ref-head{max-width:1500px;margin:0 auto;padding:84px 84px 0 48px}
+.ref-head:not([hidden]) + .ref-grid{padding-top:40px}
+.ref-back{font-size:12px;color:var(--muted);transition:color .3s var(--ease)}
+.ref-back:hover{color:var(--fg)}
+.ref-title-row{display:flex;align-items:center;gap:14px;margin-top:6px}
+.ref-title{font-size:44px;line-height:1.05;font-weight:800;letter-spacing:.02em;text-transform:uppercase;overflow-wrap:anywhere}
+.ref-title.ref-name-input{max-width:100%;padding:2px 10px;font-size:44px;line-height:1.05;letter-spacing:.02em}
+.ref-count{flex:none;font-size:13px;color:var(--muted)}
+.ref-more{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);color:var(--muted);transition:color .3s var(--ease),border-color .3s var(--ease)}
+.ref-more:hover{color:var(--fg);border-color:var(--line2)}
+.ref-pop{position:fixed;z-index:6;min-width:200px;max-width:280px;display:flex;flex-direction:column;padding:6px;background:rgba(17,17,17,.96);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:ref-fade .15s var(--ease)}
+.ref-pop > button{padding:8px 10px;border-radius:8px;text-align:left;font-size:13px;color:var(--solid);transition:background .2s var(--ease),color .2s var(--ease)}
+.ref-pop > button:hover{background:rgba(255,255,255,.07);color:var(--fg)}
+.ref-pop > button.danger:hover,.ref-pop > button.confirm{color:var(--danger)}
+.ref-pop-title{padding:6px 10px 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.ref-check{display:flex;align-items:center;gap:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.ref-check i{width:18px;height:18px;flex:none;display:grid;place-items:center;border:1px solid var(--line2);border-radius:5px;color:transparent}
+.ref-check i svg{width:12px;height:12px}
+.ref-check.on i{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.ref-check.new{text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)}
+.ref-pop .ref-name-input{margin:4px;font-size:13px;padding:7px 10px}
+
 @media (max-width:640px){
   .ref-grid{padding:80px 18px 90px;gap:22px 16px;grid-template-columns:repeat(auto-fill,minmax(min(var(--ref-cell),40vw),1fr))}
   .ref-actions{top:auto;bottom:12px;right:50%;transform:translateX(50%);flex-direction:row}
   .ref-empty{font-size:24px}
+  .ref-shelf{padding:76px 18px 90px}
+  .ref-shelf-note{font-size:26px;margin-bottom:14px}
+  .ref-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 14px}
+  .ref-cat{gap:12px}
+  .ref-cat-name b{font-size:15px}
+  .ref-head{padding:72px 18px 0}
+  .ref-head:not([hidden]) + .ref-grid{padding-top:26px}
+  .ref-title,.ref-title.ref-name-input{font-size:32px}
 }
