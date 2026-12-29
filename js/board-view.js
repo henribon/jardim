@@ -396,8 +396,10 @@ export class BoardView {
     onImageLoad = () => this.#render();
 
     const canvas = this.#canvas;
-    canvas.addEventListener('pointerdown', event => this.#onTapDown(event), { capture: true });
-    canvas.addEventListener('pointerup', event => this.#onTapUp(event), { capture: true });
+    // os toques são ouvidos no quadro todo (e não só no canvas) porque, na ferramenta de texto,
+    // o primeiro toque abre a caixa de texto bem embaixo do dedo e os próximos caem nela
+    el.addEventListener('pointerdown', event => this.#onTapDown(event), { capture: true });
+    el.addEventListener('pointerup', event => this.#onTapUp(event), { capture: true });
     canvas.addEventListener('pointerdown', event => this.#onDown(event));
     canvas.addEventListener('pointermove', event => this.#onMove(event));
     canvas.addEventListener('pointerup', event => this.#onUp(event));
@@ -626,7 +628,12 @@ export class BoardView {
 
   #onTapDown(event) {
     if (event.pointerType !== 'touch' || !this.#ready) return;
-    const p = this.#point(event);
+    if (event.target !== this.#canvas && !event.target.classList?.contains('board-editor')) {
+      this.#taps = null; // toque nos botões e barras não conta
+      return;
+    }
+    // posição na tela, que não muda quando o teclado abre e o navegador rola a página
+    const p = { x: event.screenX, y: event.screenY };
     const now = event.timeStamp;
     const last = this.#taps;
     if (this.#pointers.size || !last?.clean || now - last.time > TRIPLE_TAP_GAP || Math.hypot(p.x - last.x, p.y - last.y) > TRIPLE_TAP_SLOP) {
@@ -645,7 +652,7 @@ export class BoardView {
   #onTapUp(event) {
     const taps = this.#taps;
     if (event.pointerType !== 'touch' || !taps) return;
-    const p = this.#point(event);
+    const p = { x: event.screenX, y: event.screenY };
     if (event.timeStamp - taps.down > TAP_MAX_TIME || Math.hypot(p.x - taps.x, p.y - taps.y) > TAP_MAX_MOVE) taps.clean = false;
     taps.time = event.timeStamp;
   }
