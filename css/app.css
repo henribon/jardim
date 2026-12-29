@@ -421,3 +421,8 @@ body.on-board .where{background:var(--bg);border:1px solid var(--line);border-ra
   .ref-head:not([hidden]) + .ref-grid{padding-top:26px}
   .ref-title,.ref-title.ref-name-input{font-size:32px}
 }
+
+/* No celular, campo de texto com letra menor que 16px faz o navegador dar zoom ao focar */
+@media (pointer:coarse){
+  .icons-input,.list-search,.picker-head input,.block textarea,.block.link input,.ref-name-input:not(.ref-title),.ref-pop .ref-name-input{font-size:16px}
+}
