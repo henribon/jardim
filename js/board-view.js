@@ -20,6 +20,7 @@ const GRID = 28;
 const MIN_GRID = 9;
 const MARKER_ALPHA = 0.35;
 const LINE_HEIGHT = 1.2;
+const MIN_INPUT_FONT = 16; // abaixo disso o iOS dá zoom ao focar o campo
 const ARROW_ANGLE = Math.PI / 7;
 const FIT_PADDING = 90;
 const FIT_MAX_SCALE = 1.5;
@@ -864,10 +865,19 @@ export class BoardView {
     if (!this.#editor) return;
     const { textarea, el } = this.#editor;
     const { x, y, scale } = this.#view;
+    // No celular o navegador dá zoom na página ao focar um campo com letra menor que 16px
+    // (e no quadro não dá para tirar, porque o gesto de pinça é do próprio quadro).
+    // Então o campo é sempre escrito com 16px ou mais e encolhido com transform até o tamanho real.
+    const px = el.size * scale;
+    const shrink = px < MIN_INPUT_FONT ? px / MIN_INPUT_FONT : 1;
     Object.assign(textarea.style, {
       left: `${el.x * scale + x}px`,
       top: `${el.y * scale + y}px`,
-      font: fontOf(el, scale),
+      font: fontOf(el, scale / shrink),
+      transform: shrink === 1 ? '' : `scale(${shrink})`,
+      transformOrigin: '0 0',
+      outlineWidth: `${1 / shrink}px`,
+      outlineOffset: `${6 / shrink}px`,
       lineHeight: String(LINE_HEIGHT),
       textDecoration: [el.underline && 'underline', el.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       color: el.color,
