@@ -16,6 +16,11 @@ const WHEEL_ZOOM = 0.01;
 const HIT_SLOP = 6;
 const MIN_POINT_GAP = 1.5;
 const MIN_SHAPE = 3;
+// três toques rápidos com um dedo tiram todo o zoom (da página e do quadro)
+const TRIPLE_TAP_GAP = 450; // ms entre um toque e o próximo
+const TRIPLE_TAP_SLOP = 40; // px de distância entre os toques
+const TAP_MAX_MOVE = 12; // px que o dedo pode andar e ainda contar como toque
+const TAP_MAX_TIME = 300; // ms que o dedo pode ficar na tela e ainda contar como toque
 const GRID = 28;
 const MIN_GRID = 9;
 const MARKER_ALPHA = 0.35;
@@ -93,6 +98,16 @@ const ICONS = {
 
 const round = value => Math.round(value * 10) / 10;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+// O celular não deixa o site mudar o zoom da página diretamente, mas volta ao tamanho normal
+// quando o viewport passa a proibir zoom. Proíbe por um instante e devolve como era.
+const resetPageZoom = () => {
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (!meta || (window.visualViewport?.scale ?? 1) <= 1) return;
+  const original = meta.getAttribute('content');
+  meta.setAttribute('content', `${original}, minimum-scale=1, maximum-scale=1`);
+  setTimeout(() => meta.setAttribute('content', original), 300);
+};
+
 const fontOf = (el, scale = 1) => `${el.italic ? 'italic ' : ''}${el.bold ? 700 : 500} ${el.size * scale}px ${(FONTS[el.font] ?? FONTS.hand).css}`;
 const linesOf = el => el.text.split('\n');
 
@@ -342,6 +357,7 @@ export class BoardView {
   #draft = null;
   #gesture = null;
   #pointers = new Map();
+  #taps = null;
   #hover = null;
   #editor = null;
   #hadEditor = false;
@@ -380,6 +396,8 @@ export class BoardView {
     onImageLoad = () => this.#render();
 
     const canvas = this.#canvas;
+    canvas.addEventListener('pointerdown', event => this.#onTapDown(event), { capture: true });
+    canvas.addEventListener('pointerup', event => this.#onTapUp(event), { capture: true });
     canvas.addEventListener('pointerdown', event => this.#onDown(event));
     canvas.addEventListener('pointermove', event => this.#onMove(event));
     canvas.addEventListener('pointerup', event => this.#onUp(event));
@@ -596,6 +614,52 @@ export class BoardView {
   #toWorld({ x, y }) {
     const view = this.#view;
     return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale };
+  }
+
+  // --- três toques: tira o zoom ---
+
+  #onTapDown(event) {
+    if (event.pointerType !== 'touch' || !this.#ready) return;
+    const p = this.#point(event);
+    const now = event.timeStamp;
+    const last = this.#taps;
+    if (this.#pointers.size || !last?.clean || now - last.time > TRIPLE_TAP_GAP || Math.hypot(p.x - last.x, p.y - last.y) > TRIPLE_TAP_SLOP) {
+      // primeiro toque: guarda o quadro como estava, para desfazer o que os dois primeiros toques fizerem
+      this.#taps = { count: 1, x: p.x, y: p.y, time: now, down: now, clean: true, elements: JSON.stringify(this.#elements), past: this.#past.length, future: this.#future };
+      return;
+    }
+    Object.assign(last, { count: last.count + 1, x: p.x, y: p.y, time: now, down: now, clean: true });
+    if (last.count < 3) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    this.#taps = null;
+    this.#resetZoom(last);
+  }
+
+  #onTapUp(event) {
+    const taps = this.#taps;
+    if (event.pointerType !== 'touch' || !taps) return;
+    const p = this.#point(event);
+    if (event.timeStamp - taps.down > TAP_MAX_TIME || Math.hypot(p.x - taps.x, p.y - taps.y) > TAP_MAX_MOVE) taps.clean = false;
+    taps.time = event.timeStamp;
+  }
+
+  #resetZoom(taps) {
+    this.#discardDraft();
+    if (this.#editor) {
+      this.#editor.textarea.blur();
+      this.#commitText();
+    }
+    // os dois primeiros toques podem ter desenhado um ponto ou aberto um texto: volta como estava
+    if (JSON.stringify(this.#elements) !== taps.elements) {
+      this.#elements = JSON.parse(taps.elements);
+      this.#past.length = Math.min(this.#past.length, taps.past);
+      this.#future = taps.future;
+      this.#changed();
+    }
+    this.#select(null);
+    resetPageZoom();
+    this.#fit();
   }
 
   #onDown(event) {
