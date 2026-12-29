@@ -423,6 +423,12 @@ export class BoardView {
       this.#insertFiles(files);
     });
     new ResizeObserver(() => this.#resize()).observe(el);
+    // A barra de cores fica no topo; no celular as barras dos lados descem
+    // conforme a altura dela (que muda com a ferramenta).
+    new ResizeObserver(() => {
+      const options = this.#ui.options;
+      el.style.setProperty('--opt-space', `${options.hidden ? 0 : options.offsetHeight + 2}px`);
+    }).observe(this.#ui.options);
     addEventListener('keydown', event => this.#onKey(event));
     addEventListener('keyup', event => {
       if (event.key !== ' ' || !this.#space) return;
